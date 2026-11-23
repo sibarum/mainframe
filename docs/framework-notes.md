@@ -425,3 +425,16 @@ shown bar is laid out inside the window and that the view follows the setting; t
 What the framework could do: tick the clock in a headless frame (by a fixed step, so a test is repeatable), or give
 `Frames` a way to run motion to its end. Every application with something shown and hidden next to a widget that
 measures itself will want to test it.
+
+## FN-31 · An application cannot add an effect to the canvas shader, so an icon's outline is never drawn 🔬
+
+The action bar's macros (docs/action-bar.md) offer five effects on a button's icon: plain, glow, shadow, outline and
+bold, `IconView`'s `glow`, `shadow`, `outline` and `weight`. The last two are shader effects, drawn only where the canvas
+shader was composed with `Effects.WEIGHT` and `Effects.OUTLINE`. `FrameworkShader` composes `WEIGHT` (the theme thickens
+an `IconButton`'s icon under the pointer) but not `OUTLINE`, and its javadoc says "an effect only the application draws
+is the application's to compose"; but `VexelApplication` builds the shader with `FrameworkShader.of(fonts)`, and nothing
+in `Appearance`, a recipe or the wiring lets an application name an effect of its own.
+
+So a macro whose file says `outline` is kept as it says and drawn plain (`MacroLook`), until the framework has a way.
+What it could do: a list of extra shadelets on `Appearance` (or a recipe the wiring reads), composed into the shader
+the application draws with, and baked at build time as `FrameworkShader` is.

@@ -35,6 +35,14 @@ final class Landmarks {
     /** The action bar's Send. */
     static final String ACTION_SEND = "action-send";
 
+    /** The row of the person's macro buttons on the action bar, there while it holds any. */
+    static final String MACROS = "macros";
+
+    /** A macro's button, by its place on the bar from 1: {@code macro-1} is the first. */
+    static String macro(int place) {
+        return "macro-" + place;
+    }
+
     /** The main window's wordmark, in the title bar's lockup. */
     static final String WORDMARK = "wordmark";
 

@@ -204,3 +204,32 @@ Ctrl+Shift+V.
 Seen live 2026-11-21: Ctrl+T and Ctrl+W typed in the terminal went to PowerShell and opened and closed nothing, Esc
 cleared PowerShell's line, and from the field Ctrl+T opened a tab. A chord that opens or switches a tab leaves the
 keyboard on that tab's terminal (the frame's `Front` focuses it), so the next chord is Ctrl+Shift+B away again.
+
+## Slice 2, as built
+
+Built 2026-11-23 and seen live with `ottermate` on a home of its own holding a hand-written `macros.csv` of six
+macros: each colour drawn, the glow, the shadow and the bold; *Hello* typing and running its line; *Again*'s
+`{Up}{Enter}` running it again from PowerShell's history; *Deploy* asking its question and playing only on *Run*, and
+nothing on Escape; and a macro spelled `{Hyper+Q}` saying which keys there are, and doing nothing.
+
+- **The file** is `macros.csv` beside `settings.properties`, read by a job (`ReadMacros`) as the main window opens:
+  `label`, `icon`, `colour`, `effect`, `keys`, `script`, `confirm`, by their names in the header, in any order. An
+  unknown colour, effect or icon is the first of each; a row with no keys and no script is left off and said in a
+  dialog. Nothing writes the file yet: slice 3's Macro window will (`MacroStore.format` is there and tested).
+- **Ids are the frame's**, numbered as read, and the view keeps a button per id and changes it in place, so slice 3's
+  edits move and change buttons rather than rebuild them. A script can reach each by its place, `macro-1` onwards, and
+  the row as `macros`.
+- **The frame decides; the view presses.** A click is `MacroClicked(id)`; the frame asks the macro's question through
+  `Ask` (the close chain's pattern: a chain held for the person, keyed by its run) and sends `Play(tab, keys)` for the
+  tab in front *at the click*, so an answer given after the person moved on still plays where they meant. The view
+  reads the spelling (`MacroKeys`, in `-core`) and has the tab's screen spell each key (`keySequence`), so `{Up}` is
+  exactly the Up key, application cursor mode included. A macro with an Enter in it counts the tab as submitted to.
+- **A wrong spelling is found at the click**, not the read, so the button still shows and says what is wrong.
+- **A script macro says it is not built yet** (slice 4), rather than doing nothing.
+- **A macro is a `Button`** with the icon inserted before its label, so the press, the pointer's feedback and the
+  focus are the framework's. A tooltip says what it presses and whether it asks.
+- **Outline is drawn plain.** `IconView.outline` needs `Effects.OUTLINE` in the canvas shader, which the framework does
+  not compose and an application cannot add (FN-31). The file keeps the word.
+- **The colours** are roles worked out from the palette at the accent's lightness, as the theme's own caution and
+  success colours are (`MacroLook`), so they follow the light and dark looks with nothing declared per look. The
+  icons are thirty of the suite's set; none are drawn new yet.

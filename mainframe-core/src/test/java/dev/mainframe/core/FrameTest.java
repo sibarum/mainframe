@@ -91,7 +91,8 @@ class FrameTest {
         for (Topic<?> t : List.of(StartupWanted.TOPIC, AddTab.TOPIC, Front.TOPIC, Header.TOPIC, OpenShell.TOPIC, Output.TOPIC,
                 Prefs.TOPIC, SavePrefs.TOPIC, Prepare.TOPIC, Notice.TOPIC, WorkspacesWanted.TOPIC, Tiles.TOPIC,
                 Load.TOPIC, LaunchWorkspace.TOPIC, Messages.TypeInto.TOPIC, Messages.EditScript.TOPIC,
-                CloseTab.TOPIC, WindowCommand.TOPIC, CloseShell.TOPIC, Ask.TOPIC, CloseAnswer.TOPIC)) {
+                CloseTab.TOPIC, WindowCommand.TOPIC, CloseShell.TOPIC, Ask.TOPIC, CloseAnswer.TOPIC,
+                Messages.MacrosWanted.TOPIC, Messages.Macros.TOPIC, Messages.Play.TOPIC)) {
             listen(heard, t);
         }
     }
@@ -690,5 +691,79 @@ class FrameTest {
         assertEquals(List.of("day", "evening"), took(Prefs.class).getLast().workspaces());
         tell(Messages.WorkspaceNames.TOPIC, new Messages.WorkspaceNames(List.of("day", "evening")));
         assertTrue(took(Prefs.class).isEmpty(), "said only when it is news");
+    }
+
+    // ------------------------------------------------------------------ the action bar's macros (docs/action-bar.md)
+
+    private static Messages.Macro macro(long id, String label, String keys, String script, String confirm) {
+        return new Messages.Macro(id, label, "play", Swatch.BLUE, Effect.GLOW, keys, script, confirm);
+    }
+
+    @Test
+    void theMainWindowOpeningAsksForTheMacrosAndTheyGoToTheBar() {
+        tell(WindowOpened.TOPIC, new WindowOpened(CloseRequested.MAIN));
+        assertEquals(1, took(Messages.MacrosWanted.class).size());
+        List<Messages.Macro> all = List.of(macro(1, "Status", "git status{Enter}", "", ""));
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(all, ""));
+        assertEquals(List.of(new Messages.Macros(all)), took(Messages.Macros.class));
+        assertTrue(took(Ask.class).isEmpty(), "nothing wrong, nothing said");
+    }
+
+    @Test
+    void aProblemWithTheMacrosFileIsSaidAndTheRestAreStillOnTheBar() {
+        List<Messages.Macro> all = List.of(macro(1, "Status", "git status{Enter}", "", ""));
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(all, "line 3 says no keys"));
+        assertEquals(all, took(Messages.Macros.class).getFirst().all());
+        assertEquals("line 3 says no keys", took(Ask.class).getFirst().message());
+    }
+
+    @Test
+    void aMacroWithNoQuestionPlaysInTheTabInFront() {
+        started(WORK, WEB);
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(List.of(macro(1, "Status", "git status{Enter}", "", "")), ""));
+        tell(Fronted.TOPIC, new Fronted(2));
+        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(1));
+        assertEquals(List.of(new Messages.Play(2, "git status{Enter}")), took(Messages.Play.class));
+        assertTrue(took(Ask.class).isEmpty());
+    }
+
+    @Test
+    void aMacroWithAQuestionPlaysOnlyOnRunAndInTheTabItWasClickedFor() {
+        started(WORK, WEB);
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(
+                List.of(macro(1, "Deploy", "./deploy{Enter}", "", "Deploy to production?")), ""));
+        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(1));
+        Ask asked = took(Ask.class).getFirst();
+        assertEquals("Run \u201cDeploy\u201d?", asked.title());
+        assertEquals("Deploy to production?", asked.message());
+        assertTrue(took(Messages.Play.class).isEmpty(), "nothing before the answer");
+        tell(Fronted.TOPIC, new Fronted(2));
+        tell(Answer.TOPIC, asked.answer(0));
+        assertEquals(List.of(new Messages.Play(1, "./deploy{Enter}")), took(Messages.Play.class),
+                "in tab 1, in front at the click, though 2 is in front at the answer");
+        assertTrue(frame.state().playing().isEmpty());
+    }
+
+    @Test
+    void cancelPlaysNothing() {
+        started(WORK);
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(
+                List.of(macro(1, "Deploy", "./deploy{Enter}", "", "Deploy to production?")), ""));
+        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(1));
+        tell(Answer.TOPIC, took(Ask.class).getFirst().answer(1));
+        assertTrue(took(Messages.Play.class).isEmpty());
+        assertTrue(frame.state().playing().isEmpty());
+    }
+
+    @Test
+    void aMacroSpelledWrongOrRunningAScriptSaysSoAndPlaysNothing() {
+        started(WORK);
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(List.of(macro(1, "Odd", "{Hyper+Q}", "", ""),
+                macro(2, "Build", "", "C:/scripts/build.ps1", "")), ""));
+        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(1));
+        assertEquals("\u201cOdd\u201d cannot be played", took(Ask.class).getFirst().title());
+        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(2));
+        assertEquals("Script macros are not built yet", took(Ask.class).getFirst().title());
+        assertTrue(took(Messages.Play.class).isEmpty());
     }
 }

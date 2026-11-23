@@ -110,7 +110,7 @@ class ViewTest {
         shell.bus().subscribe(OpenAsked.TOPIC, heard::add);
         for (var t : List.of(Select.TOPIC, NewWorkspace.TOPIC, RenameWorkspace.TOPIC, DeleteWorkspace.TOPIC, AddRow.TOPIC,
                 MoveRow.TOPIC, RenameRow.TOPIC, Undo.TOPIC, EditWorkspaces.TOPIC, dev.mainframe.core.Messages.EditEnv.TOPIC,
-                dev.mainframe.core.Messages.EditScript.TOPIC)) {
+                dev.mainframe.core.Messages.EditScript.TOPIC, dev.mainframe.core.Messages.MacroClicked.TOPIC)) {
             subscribe(t);
         }
     }
@@ -507,6 +507,39 @@ class ViewTest {
         assertEquals(List.of(Shortcut.of(Key.ENTER, Modifier.CONTROL)), shell.keymap().chords(send));
         send.run();
         eventually("the line, run", () -> heard.contains(new Typed(5, "dir\r")));
+    }
+
+    // ------------------------------------------------------------------ the action bar's macros
+
+    private static dev.mainframe.core.Messages.Macro macro(long id, String label, String keys) {
+        return new dev.mainframe.core.Messages.Macro(id, label, "refresh", dev.mainframe.core.Swatch.TEAL,
+                dev.mainframe.core.Effect.GLOW, keys, "", "");
+    }
+
+    @Test
+    void theMacrosAreButtonsAndAPressTellsTheFrameWhich() throws Exception {
+        tab(1);
+        shell.bus().publish(dev.mainframe.core.Messages.Macros.TOPIC, new dev.mainframe.core.Messages.Macros(
+                List.of(macro(4, "Status", "git status{Enter}"), macro(9, "Up", "{Up}"))));
+        eventually("two buttons", () -> wiring.view().macroAddress(9) != null);
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(wiring.view().macroAddress(9)));
+        eventually("the frame told", () -> heard.contains(new dev.mainframe.core.Messages.MacroClicked(9)));
+        // Said again with one gone: its button goes, and the other keeps its own.
+        String status = wiring.view().macroAddress(4);
+        shell.bus().publish(dev.mainframe.core.Messages.Macros.TOPIC, new dev.mainframe.core.Messages.Macros(
+                List.of(macro(4, "Status", "git status{Enter}"))));
+        eventually("the second gone", () -> wiring.view().macroAddress(9) == null);
+        assertEquals(status, wiring.view().macroAddress(4), "the same button, changed in place");
+    }
+
+    @Test
+    void aMacroPlaysItsKeysAsTheScreenSpellsThem() throws Exception {
+        tab(3);
+        shell.bus().publish(dev.mainframe.core.Messages.Play.TOPIC,
+                new dev.mainframe.core.Messages.Play(3, "ls{Up}{Ctrl+C}{Alt+b}{Enter}"));
+        eventually("the keys, as one", () -> heard.contains(new Typed(3, "ls\u001b[A\u0003\u001bb\r")));
+        eventually("an Enter in it: submitted", () -> heard.contains(new Submitted(3)));
+        assertEquals(1, heard.stream().filter(m -> m instanceof Touched).count());
     }
 
     // ------------------------------------------------------------------ the Workspaces window

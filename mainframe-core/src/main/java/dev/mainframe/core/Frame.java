@@ -43,6 +43,12 @@ import dev.mainframe.core.Messages.Startup;
 import dev.mainframe.core.Messages.StartupWanted;
 import dev.mainframe.core.Messages.Submitted;
 import dev.mainframe.core.Messages.TabSpec;
+import dev.mainframe.core.Messages.Macro;
+import dev.mainframe.core.Messages.MacroClicked;
+import dev.mainframe.core.Messages.Macros;
+import dev.mainframe.core.Messages.MacrosRead;
+import dev.mainframe.core.Messages.MacrosWanted;
+import dev.mainframe.core.Messages.Play;
 import dev.vexelray.framework.api.Component;
 import dev.vexelray.framework.api.Hears;
 import dev.vexelray.framework.api.Publishes;
@@ -109,10 +115,11 @@ import java.util.Optional;
         Submitted.class, NewTab.class, Rename.class, CloseAsked.class, CloseRequested.class, Answer.class,
         ChangePrefs.class, PrefsSaved.class, Prepared.class, OpenAsked.class, Listed.class, OpenWorkspace.class,
         Loaded.class, Launched.class, OpenFolder.class, Touched.class, WorkspaceNames.class,
-        EditEnv.class, ScriptOpened.class})
+        EditEnv.class, ScriptOpened.class, MacrosRead.class, MacroClicked.class})
 @Publishes({StartupWanted.class, AddTab.class, Front.class, Header.class, OpenShell.class, Output.class, CloseTab.class,
         CloseShell.class, WindowCommand.class, Ask.class, CloseAnswer.class, Prefs.class, SavePrefs.class, Prepare.class,
-        Notice.class, WorkspacesWanted.class, Tiles.class, Load.class, LaunchWorkspace.class, TypeInto.class, EditScript.class})
+        Notice.class, WorkspacesWanted.class, Tiles.class, Load.class, LaunchWorkspace.class, TypeInto.class, EditScript.class,
+        MacrosWanted.class, Macros.class, Play.class})
 public final class Frame {
 
     /** How many of each message the frame's inbox holds. A resize is the busiest, and is a state topic. */
@@ -141,11 +148,14 @@ public final class Frame {
      * @param workspaces every workspace's name, for Settings
      * @param spare    the launch's one plain tab while nothing has been typed into it, which what Ctrl+O opens
      *                 replaces; {@link Messages#NO_TAB} for none
+     * @param macros   the action bar's macros, in its order
+     * @param playing  each macro waiting on the person's yes before it plays, by its run's id
      */
     @Withers
     record State(List<Tab> tabs, long front, long ids, Map<Long, Closing> closings, Preferences prefs,
                  List<ShellChoice> shells, String override, Path home, long saves, boolean saving,
-                 boolean unsaved, String workspace, List<String> workspaces, long spare)
+                 boolean unsaved, String workspace, List<String> workspaces, long spare, List<Macro> macros,
+                 Map<Long, Playing> playing)
             implements FrameStateWithers {
 
         State {
@@ -153,11 +163,29 @@ public final class Frame {
             closings = Map.copyOf(closings);
             shells = List.copyOf(shells);
             workspaces = List.copyOf(workspaces);
+            macros = List.copyOf(macros);
+            playing = Map.copyOf(playing);
         }
 
         static State initial() {
             return new State(List.of(), Messages.NO_TAB, 0, Map.of(), Preferences.DEFAULT, List.of(), "",
-                    Path.of("."), 0, false, false, "", List.of(), Messages.NO_TAB);
+                    Path.of("."), 0, false, false, "", List.of(), Messages.NO_TAB, List.of(), Map.of());
+        }
+
+        Optional<Macro> macro(long id) {
+            return macros.stream().filter(m -> m.id() == id).findFirst();
+        }
+
+        State withPlaying(long run, Playing p) {
+            Map<Long, Playing> next = new HashMap<>(playing);
+            next.put(run, p);
+            return withPlaying(next);
+        }
+
+        State withoutPlaying(long run) {
+            Map<Long, Playing> next = new HashMap<>(playing);
+            next.remove(run);
+            return withPlaying(next);
         }
 
         /** What a new tab runs: the launch's command line, else the chosen shell, else this platform's first. */
@@ -301,6 +329,33 @@ public final class Frame {
         }
     }
 
+    /**
+     * A macro clicked, waiting on the person: which, the tab it plays in (the one in front at the click, so a
+     * question answered after the person moved on still goes where they meant), and the run, held for the answer.
+     */
+    record Playing(Macro macro, long tab, Optional<Chain.Resume> held) {
+
+        Playing holding(Chain.Resume run) {
+            return new Playing(macro, tab, Optional.of(run));
+        }
+
+        Playing released() {
+            return new Playing(macro, tab, Optional.empty());
+        }
+    }
+
+    /** A macro run goes on: ask its question. */
+    record Confirm() {
+    }
+
+    /** The person said yes: play it. */
+    record Approved() {
+    }
+
+    /** The person said no: nothing. */
+    record Declined() {
+    }
+
     // ------------------------------------------------------------------ what a closing run goes on with
 
     /** Something may be running: ask. */
@@ -352,6 +407,12 @@ public final class Frame {
         Step<State, Confirmed> finish = b.step("finish", Frame::finish);
         Step<State, Cancelled> stop = b.step("stop", Frame::stop);
 
+        Step<State, MacrosRead> macrosRead = b.step("macrosRead", Frame::macrosRead);
+        Step<State, MacroClicked> macroClicked = b.step("macroClicked", Frame::macroClicked);
+        Step<State, Confirm> confirm = b.step("confirmMacro", Frame::confirmMacro);
+        Step<State, Approved> play = b.step("playMacro", Frame::playMacro);
+        Step<State, Declined> skip = b.step("skipMacro", Frame::skipMacro);
+
         b.on(WindowOpened.TOPIC, begin)
                 .on(Startup.TOPIC, started)
                 .on(Resized.TOPIC, resized)
@@ -374,11 +435,18 @@ public final class Frame {
                 .on(Rename.TOPIC, renamed)
                 .on(Answer.TOPIC, answered)
                 .on(ChangePrefs.TOPIC, changed)
-                .on(PrefsSaved.TOPIC, saved);
+                .on(PrefsSaved.TOPIC, saved)
+                .on(MacrosRead.TOPIC, macrosRead);
         ledger = b.build(inbox, "frame", CAPACITY);
 
         closing(Chain.start("close tab", ledger, closeAsked).on(CloseAsked.TOPIC), ask, finish, stop);
         closing(Chain.start("quit", ledger, quitAsked).on(CloseRequested.TOPIC), ask, finish, stop);
+        // A macro: asked first when it says to, as a close is, then played or not on the answer.
+        Chain.start("macro", ledger, macroClicked).on(MacroClicked.TOPIC)
+                .then(Confirm.class, ledger, confirm)
+                .then(Approved.class, ledger, play)
+                .or(Declined.class, ledger, skip)
+                .build();
     }
 
     /** The rest of a close, after its first step: ask; then close or keep on the answer. */
@@ -404,6 +472,7 @@ public final class Frame {
     private static State begin(State s, WindowOpened opened, Out out) {
         if (opened.main()) {
             out.send(StartupWanted.TOPIC, new StartupWanted());
+            out.send(MacrosWanted.TOPIC, new MacrosWanted());
         }
         return s;
     }
@@ -658,6 +727,67 @@ public final class Frame {
         return s;
     }
 
+    // ------------------------------------------------------------------ the action bar's macros (docs/action-bar.md)
+
+    /** The macros' file, read: the bar's buttons, and a dialog if something in it was wrong. */
+    private static State macrosRead(State s, MacrosRead r, Out out) {
+        out.send(Macros.TOPIC, new Macros(r.all()));
+        if (!r.problem().isBlank()) {
+            out.send(Ask.TOPIC, tell("Some macros are not on the bar", r.problem()));
+        }
+        return s.withMacros(r.all());
+    }
+
+    /**
+     * A macro clicked: played in the tab in front at once, or asked about first when it has a question. One whose keys
+     * are spelled wrong, or that runs a script (not built yet), says so instead, and does nothing.
+     */
+    private static State macroClicked(State s, MacroClicked c, Out out) {
+        Optional<Macro> found = s.macro(c.id());
+        if (found.isEmpty() || s.tab(s.front()).isEmpty()) {
+            return s;
+        }
+        Macro m = found.get();
+        if (!m.script().isBlank()) {
+            out.send(Ask.TOPIC, tell("Script macros are not built yet",
+                    "“" + m.called() + "” runs " + m.script() + ", and MainFrame cannot run a macro's "
+                            + "script yet. Its keys macros work."));
+            return s;
+        }
+        MacroKeys.Spelled keys = MacroKeys.parse(m.keys());
+        if (!keys.ok()) {
+            out.send(Ask.TOPIC, tell("“" + m.called() + "” cannot be played", keys.problem()));
+            return s;
+        }
+        if (m.confirm().isBlank()) {
+            out.send(Play.TOPIC, new Play(s.front(), m.keys()));
+            return s;
+        }
+        out.result(new Confirm());
+        return s.withPlaying(out.run(), new Playing(m, s.front(), Optional.empty()));
+    }
+
+    /** Ask the macro's own question, and hold the run for the answer. The question's number is the run's. */
+    private static State confirmMacro(State s, Confirm c, Out out) {
+        Playing p = s.playing().get(out.run());
+        String title = p.macro().label().isBlank() ? "Run this macro?" : "Run “" + p.macro().label() + "”?";
+        out.send(Ask.TOPIC, new Ask(out.run(), title, p.macro().confirm(), List.of("Run", "Cancel"), Frame.class));
+        return s.withPlaying(out.run(), p.holding(out.holdForPerson()));
+    }
+
+    /** Yes: played in the tab it was clicked for, if that tab is still there. */
+    private static State playMacro(State s, Approved yes, Out out) {
+        Playing p = s.playing().get(out.run());
+        if (s.tab(p.tab()).isPresent()) {
+            out.send(Play.TOPIC, new Play(p.tab(), p.macro().keys()));
+        }
+        return s.withoutPlaying(out.run());
+    }
+
+    private static State skipMacro(State s, Declined no, Out out) {
+        return s.withoutPlaying(out.run());
+    }
+
     /** Something was typed into the spare tab: it is the person's now. */
     private static State touched(State s, Touched t, Out out) {
         return t.id() == s.spare() ? s.withSpare(Messages.NO_TAB) : s;
@@ -732,8 +862,16 @@ public final class Frame {
         return s.withClosing(out.run(), c.holding(out.holdForPerson()));
     }
 
-    /** The person answered: the first button closes, anything else (Cancel, Escape, the dialog's ×) keeps. */
+    /**
+     * The person answered: for a close, the first button closes, anything else (Cancel, Escape, the dialog's ×) keeps;
+     * for a macro, the first plays it and anything else does not.
+     */
     private static State answered(State s, Answer a, Out out) {
+        Playing p = s.playing().get(a.id());
+        if (p != null && p.held().isPresent()) {
+            out.resume(p.held().get(), a.button() == 0 ? new Approved() : new Declined());
+            return s.withPlaying(a.id(), p.released());
+        }
         Closing c = s.closings().get(a.id());
         if (c == null || c.held().isEmpty()) {
             return s;

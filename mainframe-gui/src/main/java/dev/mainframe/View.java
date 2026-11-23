@@ -24,6 +24,13 @@ import dev.mainframe.core.Messages.Retitled;
 import dev.mainframe.core.Messages.Shown;
 import dev.mainframe.core.Messages.Submitted;
 import dev.mainframe.core.Messages.Typed;
+import dev.mainframe.core.Messages.Macro;
+import dev.mainframe.core.Messages.MacroClicked;
+import dev.mainframe.core.Messages.Macros;
+import dev.mainframe.core.Messages.Play;
+import dev.mainframe.core.MacroKeys;
+import dev.vexelray.gui.icons.IconView;
+import dev.vexelray.gui.widget.Tooltip;
 import dev.sibarum.suite.tty.TerminalScreen;
 import dev.vexelray.framework.api.Subscribe;
 import dev.vexelray.framework.core.WindowCommand;
@@ -130,6 +137,11 @@ final class View {
     /** The tabs something was typed into, so each is said {@link Touched} once. */
     private final java.util.Set<Long> touchedTabs = new java.util.HashSet<>();
     private final Sender<Intent> intents;
+    private final Sender<MacroClicked> macroClicked;
+
+    /** Each macro's button, by the macro's id, and which macro each button's address is. */
+    private final Map<Long, MacroButton> macroButtons = new HashMap<>();
+    private final Map<String, Long> byMacro = new HashMap<>();
 
     /** The mono face's layout, one for every tab: it is only read. */
     private final GlyphLayout glyphs;
@@ -183,7 +195,8 @@ final class View {
             Sender<WindowCommand> windows, Sender<OpenAsked> openAsked, Sender<Touched> touched,
             OpenPage open, Sender<OpenPage.Key> openKeys, WorkspacesPage workspaces,
             Sender<WorkspacesPage.Key> workspacesKeys, Sender<EditWorkspaces> editWorkspaces, Sender<EditEnv> editEnv,
-            dev.vexelray.framework.core.Timer timer, Sender<Intent> intents) {
+            dev.vexelray.framework.core.Timer timer, Sender<Intent> intents, Sender<MacroClicked> macroClicked) {
+        this.macroClicked = macroClicked;
         this.editEnv = editEnv;
         this.timer = timer;
         this.editWorkspaces = editWorkspaces;
@@ -418,14 +431,110 @@ final class View {
         if (screen == null) {
             return;
         }
-        typed.send(new Typed(id, InsertText.sent(ui.actionText().text(), screen.terminal().bracketedPaste())));
-        submitted.send(new Submitted(id));
+        typedForPerson(id, InsertText.sent(ui.actionText().text(), screen.terminal().bracketedPaste()), true);
+        ui.actionText().text("");
+        gui.focus(ui.actionText().node());   // a click on Send took the keyboard; the next line is typed in the field
+    }
+
+    /**
+     * What the person had MainFrame type into tab {@code id}, as if they had typed it there: it is the tab's input, so
+     * {@code --insert-path} stands down, and with an Enter in it ({@code enters}) the tab counts as submitted to.
+     */
+    private void typedForPerson(long id, String text, boolean enters) {
+        typed.send(new Typed(id, text));
+        if (enters) {
+            submitted.send(new Submitted(id));
+        }
         if (touchedTabs.add(id)) {
             touched.send(new Touched(id));
             inserts.remove(id);
         }
-        ui.actionText().text("");
-        gui.focus(ui.actionText().node());   // a click on Send took the keyboard; the next line is typed in the field
+    }
+
+    // ------------------------------------------------------------------ the action bar's macros
+
+    /**
+     * The bar's macros, as the frame says them: a button each, kept by the macro's id and changed in place, arranged in
+     * the frame's order, so a button moved slides and one gone leaves. The row shows while it holds any.
+     */
+    @Subscribe
+    public void macros(Macros m) {
+        java.util.Set<Long> now = new java.util.HashSet<>();
+        List<Node> row = new ArrayList<>();
+        int place = 0;
+        for (Macro macro : m.all()) {
+            MacroButton b = macroButtons.computeIfAbsent(macro.id(), this::macroButton);
+            b.show(macro);
+            byMacro.put(b.button().address(), macro.id());
+            gui.landmark(Landmarks.macro(++place), b.button().node());
+            now.add(macro.id());
+            row.add(b.button().node());
+        }
+        macroButtons.keySet().removeIf(id -> {
+            if (now.contains(id)) {
+                return false;
+            }
+            byMacro.values().remove(id);
+            return true;
+        });
+        ui.macros().arrange(row);
+        ui.macros().visible(!row.isEmpty());
+    }
+
+    /** A macro's button: the framework's {@code Button}, its label after an icon of the macro's own. */
+    private MacroButton macroButton(long id) {
+        Button button = new Button(gui, "").name("macro-" + id);
+        IconView icon = IconView.of(gui, MacroLook.icon("")).size(Length.rem(1f));
+        icon.node().hitInert(true);
+        button.node().insert(icon.node(), 0);
+        return new MacroButton(button, icon, new Tooltip(gui));
+    }
+
+    /** One macro's button and what is drawn in it. */
+    private record MacroButton(Button button, IconView icon, Tooltip tip) {
+
+        /** Say {@code m}: its label, icon, colour and effect, and in a tooltip what it does. */
+        void show(Macro m) {
+            button.label(m.label());
+            icon.icon(MacroLook.icon(m.icon())).tint(MacroLook.COLOURS.get(m.colour()));
+            MacroLook.EFFECTS.get(m.effect()).accept(icon);
+            String does = m.script().isBlank() ? "Presses " + m.keys() : "Runs " + m.script();
+            tip.attach(button.node(), m.confirm().isBlank() ? does : does + ", after asking.");
+        }
+    }
+
+    /**
+     * A macro's keys, pressed in tab {@code id} as the frame says, after any question it had: text typed as itself, and
+     * each key spelled by that tab's screen, as the key pressed there would be (so {@code {Up}} honours a program's
+     * cursor-key mode). Alt and a letter is Esc and the letter, as the screen sends it.
+     */
+    @Subscribe
+    public void play(Play p) {
+        TerminalScreen screen = screens.get(p.id());
+        MacroKeys.Spelled spelled = MacroKeys.parse(p.keys());
+        if (screen == null || !spelled.ok()) {
+            return;
+        }
+        StringBuilder out = new StringBuilder();
+        boolean enters = false;
+        for (MacroKeys.Stroke s : spelled.strokes()) {
+            enters |= s.enter();
+            if (s.key().isEmpty()) {
+                out.append(s.text());
+                continue;
+            }
+            Key k = s.key().get();
+            String seq = screen.keySequence(k, s.ctrl(), s.alt(), s.shift());
+            if (seq != null) {
+                out.append(seq);
+                if (s.alt() && !s.ctrl() && k.name().length() == 1) {
+                    out.append(s.shift() ? k.name() : k.name().toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+        }
+        if (!out.isEmpty()) {
+            typedForPerson(p.id(), out.toString(), enters);
+        }
     }
 
     /** A tab's notice band: one line in the danger colour, and a × that puts it away. Hidden until it says something. */
@@ -581,13 +690,18 @@ final class View {
         }
     }
 
-    /** The +, Send, or a notice's ×. */
+    /** The +, Send, a macro, or a notice's ×. */
     @Subscribe
     public void pressed(Button.Pressed m) {
         Long dismissed = byClose.get(m.button());
         if (dismissed != null) {
             bands.get(dismissed).row().visible(false);
             noticing.remove(dismissed);
+            return;
+        }
+        Long macro = byMacro.get(m.button());
+        if (macro != null) {
+            macroClicked.send(new MacroClicked(macro));
             return;
         }
         if (m.button().equals(ui.send().address())) {
@@ -632,6 +746,12 @@ final class View {
     String noticeClose(long id) {
         Band band = bands.get(id);
         return band == null ? "" : band.close().address();
+    }
+
+    /** The address of macro {@code id}'s button, or null with none: for a test. */
+    String macroAddress(long id) {
+        MacroButton b = macroButtons.get(id);
+        return b == null ? null : b.button().address();
     }
 
     /** Whether the action bar is shown, as the frame last said: for a test. */

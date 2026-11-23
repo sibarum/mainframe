@@ -193,7 +193,7 @@ public record Workspace(String name, List<Entry> entries) {
         return col < row.size() ? row.get(col) : "";
     }
 
-    private static void line(StringBuilder out, List<String> fields) {
+    static void line(StringBuilder out, List<String> fields) {
         for (int i = 0; i < fields.size(); i++) {
             if (i > 0) out.append(',');
             String f = fields.get(i);
@@ -207,7 +207,7 @@ public record Workspace(String name, List<Entry> entries) {
     }
 
     /** CSV rows: commas between fields, double quotes around a field that needs them, "" for a quote inside one. */
-    private static List<List<String>> rows(String text) {
+    static List<List<String>> rows(String text) {
         List<List<String>> rows = new ArrayList<>();
         List<String> row = new ArrayList<>();
         StringBuilder field = new StringBuilder();

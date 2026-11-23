@@ -82,6 +82,23 @@ The switch that handed every key to the shell is gone (docs/passthrough.md has i
 
 A right-click copies the selection, or pastes when nothing is selected.
 
+## Macros
+
+The action bar holds your macro buttons, above its field, read from `~/.mainframe/macros.csv` when MainFrame starts.
+A row is a button: its `label`, `icon` (one of the names in `MacroLook`, such as `play`, `refresh`, `trash`),
+`colour` (`ink`, `blue`, `teal`, `green`, `amber`, `orange`, `red`, `violet`), `effect` (`plain`, `glow`, `shadow`,
+`bold`), the `keys` it presses in the tab in front, and a `confirm` question to ask first, or blank for none:
+
+```
+label,icon,colour,effect,keys,confirm
+Status,refresh,teal,glow,git status{Enter},
+Quit vim,stop,red,bold,{Esc}:q!{Enter},Leave without saving?
+```
+
+Keys are text as itself, and in braces a key with any of Ctrl, Alt and Shift: `{Enter}`, `{Esc}`, `{Tab}`, `{Up}`,
+`{Ctrl+C}`, `{Alt+B}`, `{F5}`; `{{}` is a brace. A window to make and edit them, and macros that run a script, are
+coming ([docs/action-bar.md](docs/action-bar.md)).
+
 ## Tabs
 
 `--dir=<folder>` (again for more) and `--dirs=<file>` (a folder per line, relative to the file) open a tab per

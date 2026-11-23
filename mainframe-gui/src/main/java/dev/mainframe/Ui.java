@@ -54,6 +54,7 @@ final class Ui {
     private final Map<TabMotion, Consumer<Tabs>> motions = new EnumMap<>(TabMotion.class);
     private final Node renaming;
     private final Node actionBar;
+    private final Node macros;
     private final TextField text;
     private final Button send;
 
@@ -94,9 +95,16 @@ final class Ui {
         gui.landmark(Landmarks.ACTION_SEND, send.node());
         new Tooltip(gui).attach(send.node(), "Type this into the tab in front and press Enter there (Ctrl+Enter). "
                 + "Enter in the field starts a new line.");
-        actionBar = gui.row().gap(Length.dp(8)).alignItems(AlignItems.END).width(Length.FILL)
-                .padding(Length.dp(6), Length.dp(8)).background(Role.PANEL).visible(false)
+        // The person's macros, above the field: the view keeps a button per macro and arranges them here. Hidden while
+        // there are none, so an empty bar is the field alone. More than fit scroll sideways.
+        macros = gui.row().gap(Length.dp(6)).alignItems(AlignItems.CENTER).width(Length.FILL).scroll(true, false)
+                .visible(false);
+        gui.landmark(Landmarks.MACROS, macros);
+        Node input = gui.row().gap(Length.dp(8)).alignItems(AlignItems.END).width(Length.FILL)
                 .children(text.node(), send.node());
+        actionBar = gui.column().gap(Length.dp(6)).width(Length.FILL)
+                .padding(Length.dp(6), Length.dp(8)).background(Role.PANEL).visible(false)
+                .children(macros, input);
         gui.landmark(Landmarks.ACTION_BAR, actionBar);
 
         // The brand sheet's wordmark in the lockup, rather than the name in the bar's type (Wordmark).
@@ -125,6 +133,11 @@ final class Ui {
     /** Show the action bar, or not: the terminal above gives it its height, or takes it back. */
     void actionBar(boolean shown) {
         actionBar.visible(shown);
+    }
+
+    /** The row the macros' buttons stand in, in their order: the view's to fill ({@code arrange}), shown while it holds any. */
+    Node macros() {
+        return macros;
     }
 
     Tabs tabs() {

@@ -566,4 +566,58 @@ public final class Messages {
     public record ScriptOpened(String title, String problem) {
         public static final Topic<ScriptOpened> TOPIC = Topic.edge(ScriptOpened.class);
     }
+
+    // ------------------------------------------------------------------ the action bar's macros (docs/action-bar.md)
+
+    /**
+     * One of the person's macro buttons: what it says ({@code label}, blank for its icon alone), its icon (a name in the
+     * view's library; one it does not know draws as its first), its colour and how its icon is drawn, and what it does:
+     * the {@code keys} it presses, spelled as {@link MacroKeys} reads them, or the {@code script} it runs (blank for a
+     * key macro). {@code confirm}, if not blank, is asked first, in those words. {@code id} is the frame's, for this
+     * run, never reused. A value, not a message.
+     */
+    public record Macro(long id, String label, String icon, Swatch colour, Effect effect, String keys, String script,
+                        String confirm) {
+
+        /** What a dialog about it calls it: its label, else its keys. */
+        public String called() {
+            return label.isBlank() ? keys.isBlank() ? script : keys : label;
+        }
+    }
+
+    /** Read the macros' file ({@link ReadMacros}): asked as the main window opens. */
+    public record MacrosWanted() {
+        public static final Topic<MacrosWanted> TOPIC = Topic.edge(MacrosWanted.class);
+    }
+
+    /** {@link MacrosWanted}'s reply: the macros, in the file's order, and what was wrong with it (blank for nothing). */
+    public record MacrosRead(List<Macro> all, String problem) {
+        public static final Topic<MacrosRead> TOPIC = Topic.edge(MacrosRead.class);
+
+        public MacrosRead {
+            all = List.copyOf(all);
+        }
+    }
+
+    /** The action bar's buttons, in order: frame → view. The last said counts. */
+    public record Macros(List<Macro> all) {
+        public static final Topic<Macros> TOPIC = Topic.state(Macros.class);
+
+        public Macros {
+            all = List.copyOf(all);
+        }
+    }
+
+    /** The person clicked macro {@code id}: view → frame, which asks first if it says to, then has it played. */
+    public record MacroClicked(long id) {
+        public static final Topic<MacroClicked> TOPIC = Topic.edge(MacroClicked.class);
+    }
+
+    /**
+     * Press {@code keys} (spelled, as {@link MacroKeys} reads them) in tab {@code id}: frame → view, whose screen says
+     * what each key sends the program.
+     */
+    public record Play(long id, String keys) {
+        public static final Topic<Play> TOPIC = Topic.edge(Play.class);
+    }
 }
