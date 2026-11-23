@@ -757,15 +757,52 @@ class FrameTest {
     }
 
     @Test
-    void aMacroSpelledWrongOrRunningAScriptSaysSoAndPlaysNothing() {
+    void aMacroSpelledWrongSaysSoAndPlaysNothing() {
         started(WORK);
-        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(List.of(macro(1, "Odd", "{Hyper+Q}", "", ""),
-                macro(2, "Build", "", "C:/scripts/build.ps1", "")), ""));
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(List.of(macro(1, "Odd", "{Hyper+Q}", "", "")), ""));
         tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(1));
         assertEquals("\u201cOdd\u201d cannot be played", took(Ask.class).getFirst().title());
-        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(2));
-        assertEquals("Script macros are not built yet", took(Ask.class).getFirst().title());
         assertTrue(took(Messages.Play.class).isEmpty());
+    }
+
+    // ------------------------------------------------------------------ script macros (slice 4)
+
+    @Test
+    void aScriptMacroPressesItsCommandLineInTheTabsShell() {
+        started(WORK);   // every tab runs powershell.exe
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(
+                List.of(macro(1, "Build", "", "C:\\scripts\\build.ps1", "")), ""));
+        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(1));
+        assertEquals(List.of(new Messages.Play(1, "& 'C:\\scripts\\build.ps1'{Enter}")), took(Messages.Play.class));
+    }
+
+    @Test
+    void aScriptMacroInCommandPromptIsCalledAndAfterItsQuestion() {
+        launched(Preferences.DEFAULT.withShell("cmd"), WORK);
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(
+                List.of(macro(1, "Deploy", "", "C:\\scripts\\deploy.cmd", "Deploy?")), ""));
+        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(1));
+        tell(Answer.TOPIC, took(Ask.class).getFirst().answer(0));
+        assertEquals(List.of(new Messages.Play(1, "call \"C:\\scripts\\deploy.cmd\"{Enter}")),
+                took(Messages.Play.class));
+    }
+
+    @Test
+    void aScriptThatCannotBeTypedInTheTabsShellIsSaid() {
+        tell(Startup.TOPIC, new Startup(specs(WORK), "python -i", Preferences.DEFAULT, SHELLS, HOME, "", List.of()));
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(List.of(macro(1, "Go", "", "go.py", "")), ""));
+        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(1));
+        assertEquals("\u201cGo\u201d cannot run its script here", took(Ask.class).getFirst().title());
+        assertTrue(took(Messages.Play.class).isEmpty());
+    }
+
+    @Test
+    void whatStoppedAScriptOpeningIsSaid() {
+        tell(Messages.MacroScriptOpened.TOPIC, new Messages.MacroScriptOpened(1, "C:\\m\\go.ps1",
+                "VexelRay IDE is not installed", "MainFrame opens macros' scripts in VexelRay IDE."));
+        assertEquals("VexelRay IDE is not installed", took(Ask.class).getFirst().title());
+        tell(Messages.MacroScriptOpened.TOPIC, new Messages.MacroScriptOpened(1, "C:\\m\\go.ps1", "", ""));
+        assertTrue(took(Ask.class).isEmpty());
     }
 
     // ------------------------------------------------------------------ the Macro window (slice 3)

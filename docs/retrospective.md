@@ -31,6 +31,59 @@ reasons and the full method.
 
 ## Milestones
 
+## The action bar · 2026-11-23
+
+Four slices and one ruling between them (docs/action-bar.md): the bar and Send, the keys given to the terminal and
+the passthrough switch removed, key macros, the Macro window, script macros. Two findings (FN-30, FN-31), neither
+architectural, both about what a test or an application cannot reach: a headless frame never ticks the clock, and an
+application cannot compose a shader effect. Everything else the stack had: a multiline `TextField`, `IconView`'s
+effects, `Ask` and the chain held for the person, the file picker, `Button` with a node inserted, `gui.menu`, a
+named window, and the screen's own `keySequence`.
+
+### The shapes
+
+| | The promise | What happened | How it looked |
+| --- | --- | --- | --- |
+| FN-30 | A headless tree runs as the window does | Its frames never tick the clock, so a node shown or hidden never finishes arriving or leaving | The terminal kept its height under the shown bar in `ViewTest`, and shrank in the window |
+| FN-31 | An effect only the application draws is the application's to compose | Nothing lets it: the shader is the framework's, built from its own list | *Outline* offered, kept in the file, and drawn plain |
+
+### What would stop each
+
+1. A headless frame that ticks the clock by a fixed step, or a `Frames` call that runs motion to its end (FN-30).
+2. Extra shadelets an application names (on `Appearance`, or a recipe), composed and baked as `FrameworkShader` is
+   (FN-31).
+
+### My own mistakes
+
+- **I read FN-30 as a layout bug first**, wrote the note that way, and only found the clock by reading what
+  `VexelApplication.frame` runs. The rule: before calling a difference between the window and a test a layout fault,
+  list what the window's frame does that the test's does not.
+- **The main-path check passed while it was wrong.** Every step answered `ok`, but the shot showed "logs" typed in
+  the action field: `await rename` answers at once for a field that exists while hidden, so the script typed before
+  the view moved the keyboard. Only reading the screenshot caught it. The rule: an `ok` from a script is not a result
+  until its shots are looked at, and an `await` on a landmark that is always present waits for nothing.
+- **A failed check was a stale jar, twice in kind**: `~/.m2`'s `mainframe-core` older than what `-gui` was built
+  against, after a README edit changed the build's stamp. The framework refused to start and said exactly why; the
+  log said it before any code was suspected. Kept from M0's lesson, and it held.
+- **Tools I assumed**: Python is not on this machine, and `perl` and `sed` edits silently missed CRLF lines; an `awk`
+  insertion halved the backslashes in Java strings. The rule: for an edit to a source file, the Edit tool, not a
+  one-line script, unless the script's output is checked.
+- **I closed a record early** (`Frame.State`) while splitting the bar's state out, putting its methods inside `Bar`;
+  and nearly gave one view two `@Subscribe` methods for `Segment.Changed`, and `MacroKeys` an `Enum.valueOf`. Each
+  was caught before a run, by reading the file back or the rules, not by a test.
+- **Two test expectations were mine, not the code's** (an Editing message the test never took; `&` read as a word).
+
+### What to keep exactly as it is
+
+- **The frame decides, the view presses.** A macro click goes to the frame, which asks if it must and works out what
+  to press for the tab in front at the click; the view only has that tab's screen spell each key. So a script macro
+  needed no new message to the view: its command line crosses as keys.
+- **The window keeps its own copy while it shows a macro.** One writer of a macro's content means no echo can undo a
+  touch, and the test that proves it is three touches and a late echo.
+- **One write in flight, the latest owed**, as the settings do: no sequence numbers for a job to compare.
+- **Asking the author before the keys change.** "Every key to the terminal" had two readings that changed the work
+  (how to reach MainFrame with the bar hidden; what copy and paste become), and two questions settled both.
+
 ## M5 · shipping · 2026-11-07
 
 Three findings (FN-22 to FN-24). One stopped the shipped program: the Windows pseudoconsole carries no native-image

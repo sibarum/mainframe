@@ -262,3 +262,30 @@ followed every step.
   the toggle's accent and glow. *Outline* is offered, with a note under the effects that it draws plain (FN-31).
 - **Not driven live:** *Delete…* in the window (the frame test holds it: the window hides), and two MainFrame windows
   editing macros at once, which would each write the file whole; the last write wins.
+
+## Slice 4, as built
+
+Built 2026-11-23 and seen live with `ottermate` on an empty home, run with `-Dmainframe.launch=off`: a macro named
+*Where am I*, *Runs a script*, *New script* making `macros/where-am-i.ps1` with comments saying how it runs, the macro
+pointing at it at once; then, with two lines added to the script, a click typing `& '…\where-am-i.ps1'` in the tab's
+PowerShell, which said where it was and moved the tab to `C:\Windows`; and the macro's menu offering *Edit script*.
+
+- **How a script is typed is the tab's shell's** (`MacroScript`, in `-core`, pure): PowerShell `& '…'`, which runs any
+  script or program it can; Command Prompt `call "…"` for a batch file and `powershell -NoProfile -File "…"` for a
+  PowerShell one; bash and zsh source a `.sh` (`. '…'`) and run anything else by its quoted path. A tab running a
+  program MainFrame does not know (a launch's own command line), or a path cmd would expand (`%`, `!`), says why in a
+  dialog and types nothing. `EnvScripts.dialect` was not used: it reads Command Prompt as the platform's PowerShell,
+  right for sourcing environment scripts and wrong for typing a command.
+- **The command line crosses as keys**, `Play(tab, keys)` as a key macro does, its braces written `{{}` and Enter
+  after, so the view has nothing new to know. It is worked out at the click, for the tab in front then, and kept for
+  after the question (`Frame.Playing.press`).
+- **New script** (`OpenMacroScript`, a `-gui` job beside `OpenScript`) writes `~/.mainframe/macros/<label>.<ext>` in the
+  language of the shell new tabs run (`Prefs`, heard by the Macro window's view), never over a file that is there
+  (`build-2.ps1` and on), then opens it in VexelRay IDE; *Edit* in the window and *Edit script* on the macro's menu open
+  one already chosen, and say so if it is gone. What stops the IDE is said under the row and in a dialog.
+- **Choose…** is the framework's file picker. **Does** is the window's own until a script is chosen: choosing *Runs a
+  script* changes nothing yet, and going back to *Presses keys* forgets the script and keeps the keys.
+- **A script made after the window moved to another macro is not that macro's**: the answer names the macro it was
+  made for, and only the window showing that macro takes it.
+- **Not seen live:** VexelRay IDE opening the script (every run here had starting programs off, so as not to open the
+  IDE on the person's desktop); Command Prompt and bash running one, which `FrameTest` and `MacroScriptTest` hold.

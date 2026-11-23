@@ -116,7 +116,7 @@ public final class EnvScripts {
     }
 
     /** The program's name, as {@code token} names it in either kind of path: no folder, no {@code .exe}, lower case. */
-    private static String program(String token) {
+    static String program(String token) {
         String exe = token.substring(Math.max(token.lastIndexOf('/'), token.lastIndexOf('\\')) + 1).toLowerCase(Locale.ROOT);
         return exe.endsWith(".exe") ? exe.substring(0, exe.length() - 4) : exe;
     }
@@ -567,7 +567,7 @@ public final class EnvScripts {
     }
 
     /** A Windows command line's arguments, as far as this needs them: split on spaces, double quotes kept together. */
-    private static List<String> tokens(String line) {
+    static List<String> tokens(String line) {
         List<String> out = new ArrayList<>();
         StringBuilder t = new StringBuilder();
         boolean quoted = false;

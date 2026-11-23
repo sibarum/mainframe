@@ -112,7 +112,8 @@ class ViewTest {
                 MoveRow.TOPIC, RenameRow.TOPIC, Undo.TOPIC, EditWorkspaces.TOPIC, dev.mainframe.core.Messages.EditEnv.TOPIC,
                 dev.mainframe.core.Messages.EditScript.TOPIC, dev.mainframe.core.Messages.MacroClicked.TOPIC,
                 dev.mainframe.core.Messages.NewMacro.TOPIC, dev.mainframe.core.Messages.ChangeMacro.TOPIC,
-                dev.mainframe.core.Messages.DeleteMacro.TOPIC, dev.vexelray.framework.core.WindowCommand.TOPIC)) {
+                dev.mainframe.core.Messages.DeleteMacro.TOPIC, dev.vexelray.framework.core.WindowCommand.TOPIC,
+                dev.mainframe.core.Messages.EditMacroScript.TOPIC)) {
             subscribe(t);
         }
     }
@@ -611,6 +612,49 @@ class ViewTest {
             VexelApplication.frame(shell);
         }
         assertEquals(java.util.Optional.of(other), page.macro(), "filling its fields changed nothing");
+    }
+
+    // ------------------------------------------------------------------ script macros (slice 4)
+
+    @Test
+    void theMacroWindowRunsAScriptChosenOrMadeAndKeysForgetIt() throws Exception {
+        MacroPage page = wiring.macro();
+        dev.mainframe.core.Messages.Macro m = macro(7, "Build", "b{Enter}");
+        shell.bus().publish(dev.mainframe.core.Messages.Editing.TOPIC,
+                new dev.mainframe.core.Messages.Editing(java.util.Optional.of(m)));
+        eventually("shown", () -> page.macro().isPresent());
+        assertFalse(page.runsScript(), "a macro with no script presses its keys");
+
+        shell.bus().publish(Segment.CHANGED, new Segment.Changed(page.doesAddress(), true));
+        eventually("the script's row", page::runsScript);
+        assertTrue(heard.stream().noneMatch(o -> o instanceof dev.mainframe.core.Messages.ChangeMacro),
+                "nothing changes until a script is chosen");
+
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(page.chooseAddress()));
+        eventually("the picker asked", () -> heard.stream().anyMatch(o -> o instanceof PickFile p
+                && p.id() == MacroView.PICK && p.kind() == PickFile.Kind.OPEN));
+        shell.bus().publish(Picked.TOPIC, new Picked(MacroView.PICK, "C:\\scripts\\build.ps1"));
+        eventually("the script chosen",
+                () -> lastChange() != null && lastChange().script().equals("C:\\scripts\\build.ps1"));
+
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(page.newScriptAddress()));
+        eventually("a new one asked for", () -> heard.stream().anyMatch(o ->
+                o instanceof dev.mainframe.core.Messages.EditMacroScript e && e.macro() == 7 && e.script().isEmpty()
+                        && e.label().equals("Build")));
+        shell.bus().publish(dev.mainframe.core.Messages.MacroScriptOpened.TOPIC,
+                new dev.mainframe.core.Messages.MacroScriptOpened(7, "C:\\m\\build.ps1", "", ""));
+        eventually("the new one is its script", () -> lastChange().script().equals("C:\\m\\build.ps1"));
+        shell.bus().publish(dev.mainframe.core.Messages.MacroScriptOpened.TOPIC,
+                new dev.mainframe.core.Messages.MacroScriptOpened(99, "C:\\m\\other.ps1", "", ""));
+        for (int i = 0; i < 3; i++) {
+            VexelApplication.frame(shell);
+        }
+        assertEquals("C:\\m\\build.ps1", page.macro().orElseThrow().script(),
+                "another macro's script is not this one's");
+
+        shell.bus().publish(Segment.CHANGED, new Segment.Changed(page.doesAddress(), false));
+        eventually("keys again, the script forgotten", () -> lastChange().script().isEmpty() && !page.runsScript());
+        assertEquals("b{Enter}", lastChange().keys(), "its keys as they were");
     }
 
     // ------------------------------------------------------------------ the Workspaces window

@@ -101,8 +101,14 @@ Quit vim,stop,red,bold,{Esc}:q!{Enter},Leave without saving?
 ```
 
 Keys are text as itself, and in braces a key with any of Ctrl, Alt and Shift: `{Enter}`, `{Esc}`, `{Tab}`, `{Up}`,
-`{Ctrl+C}`, `{Alt+B}`, `{F5}`; `{{}` is a brace. Macros that run a script are coming
-([docs/action-bar.md](docs/action-bar.md)).
+`{Ctrl+C}`, `{Alt+B}`, `{F5}`; `{{}` is a brace.
+
+**A macro can run a script instead**: *Does* → *Runs a script* in the Macro window, then *Choose…* one you have, or
+*New script*, which makes one in `~/.mainframe/macros/`, named from the label and in the language of the shell new
+tabs run, and opens it in VexelRay IDE. *Edit* there, or *Edit script* on the macro's menu, opens it again. Clicking
+the macro types the script's command line at the prompt of the tab in front, so it runs in that tab's shell, in its
+folder, and can change both: `& '…\build.ps1'` in PowerShell, `call "…\build.cmd"` in Command Prompt, `. '…/build.sh'`
+in bash and zsh. In the file it is the `script` column. More on all of it in [docs/action-bar.md](docs/action-bar.md).
 
 ## Tabs
 

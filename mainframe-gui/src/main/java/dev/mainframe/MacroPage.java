@@ -46,7 +46,7 @@ final class MacroPage {
     static final String KEY = dev.mainframe.core.Messages.MACRO_WINDOW;
 
     static final int W = 640;
-    static final int H = 600;
+    static final int H = 700;
 
     /** How many icons a row of the library holds. */
     private static final int ICONS_PER_ROW = 10;
@@ -70,6 +70,18 @@ final class MacroPage {
         return "macro.colour." + s.name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    static final String DOES = "macro.does";
+    static final String SCRIPT = "macro.script";
+    static final String SCRIPT_SAID = "macro.script-said";
+    static final String CHOOSE = "macro.choose";
+    static final String NEW_SCRIPT = "macro.new-script";
+    static final String EDIT_SCRIPT = "macro.edit-script";
+
+    private static final String NO_SCRIPT = "No script chosen yet: choose one, or make a new one.";
+
+    private static final String SCRIPT_HINT = "It runs in the tab in front, typed at its prompt, so it sees the tab's "
+            + "folder and environment, and can change them.";
+
     private static final String KEYS_HINT = "Text, and keys in braces: {Enter}, {Esc}, {Tab}, {Up}, {Ctrl+C}, {Alt+B}, "
             + "{F5}. {{} is a brace.";
 
@@ -83,6 +95,17 @@ final class MacroPage {
     private final MacroButton preview;
     private final Button delete;
     private final Button done;
+    private final Segment<Boolean> does;
+    private final Node keysRow;
+    private final Node scriptRow;
+    private final Node script;
+    private final dev.vexelray.gui.widget.Tooltip scriptTip;
+    private final Button choose;
+    private final Button newScript;
+    private final Button editScript;
+    private final Node scriptSaid;
+    /** Whether the script's row is shown: the window's own until a script is chosen ({@link #runsScript(boolean)}). */
+    private boolean scripted;
     private final Map<String, IconButton> icons = new LinkedHashMap<>();
     private final Map<String, String> iconAt = new HashMap<>();
     private final Map<Swatch, IconButton> colours = new EnumMap<>(Swatch.class);
@@ -141,6 +164,30 @@ final class MacroPage {
         keysSaid = small(KEYS_HINT).width(Length.FILL);
         gui.landmark(KEYS_SAID, keysSaid);
 
+        does = new Segment<Boolean>(gui).name(DOES).option("Presses keys", false).option("Runs a script", true);
+        does.show(false);
+        gui.landmark(DOES, does.node());
+
+        script = gui.text(NO_SCRIPT).textColor(Role.INK).wordWrap(false).width(Length.FILL)
+                .ellipsis(dev.vexelray.gui.core.text.Ellipsis.MIDDLE);
+        scriptTip = new dev.vexelray.gui.widget.Tooltip(gui);
+        gui.landmark(SCRIPT, script);
+        choose = new Button(gui, "Choose…").name(CHOOSE);
+        gui.landmark(CHOOSE, choose.node());
+        newScript = new Button(gui, "New script").name(NEW_SCRIPT);
+        gui.landmark(NEW_SCRIPT, newScript.node());
+        new dev.vexelray.gui.widget.Tooltip(gui).attach(newScript.node(), "Make a script in ~/.mainframe/macros, in the "
+                + "language of the shell new tabs run, and open it in VexelRay IDE.");
+        editScript = new Button(gui, "Edit").name(EDIT_SCRIPT).enabled(false);
+        gui.landmark(EDIT_SCRIPT, editScript.node());
+        scriptSaid = small(SCRIPT_HINT).width(Length.FILL);
+        gui.landmark(SCRIPT_SAID, scriptSaid);
+
+        keysRow = row("Presses", gui.column().gap(Length.dp(4)).width(Length.FILL).children(keys.node(), keysSaid));
+        scriptRow = row("Runs", gui.column().gap(Length.dp(6)).width(Length.FILL).children(script,
+                gui.row().gap(Length.dp(8)).children(choose.node(), newScript.node(), editScript.node()), scriptSaid))
+                .visible(false);
+
         confirm = new TextField(gui).name(CONFIRM);
         confirm.node().width(Length.FILL);
         gui.landmark(CONFIRM, confirm.node());
@@ -158,7 +205,9 @@ final class MacroPage {
                         row("Colour", colourRow),
                         row("Effect", gui.column().gap(Length.dp(4)).children(effect.node(), outlineNote)),
                         row("Looks like", preview.button().node()),
-                        row("Presses", gui.column().gap(Length.dp(4)).width(Length.FILL).children(keys.node(), keysSaid)),
+                        row("Does", does.node()),
+                        keysRow,
+                        scriptRow,
                         row("Ask first", gui.column().gap(Length.dp(4)).width(Length.FILL).children(confirm.node(),
                                 small("Asked before it presses anything, with Run and Cancel. Blank: it runs at once."))),
                         gui.box().height(Length.grow(1f)),
@@ -193,7 +242,30 @@ final class MacroPage {
         label.text(m.label());
         keys.text(m.keys());
         confirm.text(m.confirm());
+        runsScript(!m.script().isBlank());
         show(m);
+    }
+
+    /**
+     * Show the script's row, or the keys': what the person chose under <i>Does</i>. The window's own until a script is
+     * chosen, since a macro with no script yet presses its keys; so choosing <i>Runs a script</i> changes nothing yet.
+     */
+    void runsScript(boolean on) {
+        scripted = on;
+        does.show(on);
+        keysRow.visible(!on);
+        scriptRow.visible(on);
+        scriptProblem("");
+    }
+
+    /** Whether the script's row is shown. */
+    boolean runsScript() {
+        return scripted;
+    }
+
+    /** Why the script could not be made or opened, or the row's own words when {@code why} is blank. */
+    void scriptProblem(String why) {
+        scriptSaid.text(why.isBlank() ? SCRIPT_HINT : why).textColor(why.isBlank() ? Role.DIM : Role.DANGER);
     }
 
     /** The person changed the macro: it is {@code m} now. Shown, and kept as what the next change is made from. */
@@ -213,6 +285,10 @@ final class MacroPage {
         MacroKeys.Spelled spelled = MacroKeys.parse(m.keys());
         keysSaid.text(spelled.ok() ? KEYS_HINT : spelled.problem())
                 .textColor(spelled.ok() ? Role.DIM : Role.DANGER);
+        String path = m.script().isBlank() ? NO_SCRIPT : m.script();
+        script.text(path).textColor(m.script().isBlank() ? Role.FAINT : Role.INK);
+        scriptTip.attach(script, path);
+        editScript.enabled(!m.script().isBlank());
     }
 
     /** The macro shown, as the person has made it. */
@@ -252,6 +328,22 @@ final class MacroPage {
 
     String deleteAddress() {
         return delete.address();
+    }
+
+    String doesAddress() {
+        return does.address();
+    }
+
+    String chooseAddress() {
+        return choose.address();
+    }
+
+    String newScriptAddress() {
+        return newScript.address();
+    }
+
+    String editScriptAddress() {
+        return editScript.address();
     }
 
     String doneAddress() {

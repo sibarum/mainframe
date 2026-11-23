@@ -122,7 +122,7 @@ import java.util.Optional;
         ChangePrefs.class, PrefsSaved.class, Prepared.class, OpenAsked.class, Listed.class, OpenWorkspace.class,
         Loaded.class, Launched.class, OpenFolder.class, Touched.class, WorkspaceNames.class,
         EditEnv.class, ScriptOpened.class, MacrosRead.class, MacroClicked.class, NewMacro.class, EditMacro.class,
-        ChangeMacro.class, MoveMacro.class, DeleteMacro.class, MacrosSaved.class})
+        ChangeMacro.class, MoveMacro.class, DeleteMacro.class, MacrosSaved.class, Messages.MacroScriptOpened.class})
 @Publishes({StartupWanted.class, AddTab.class, Front.class, Header.class, OpenShell.class, Output.class, CloseTab.class,
         CloseShell.class, WindowCommand.class, Ask.class, CloseAnswer.class, Prefs.class, SavePrefs.class, Prepare.class,
         Notice.class, WorkspacesWanted.class, Tiles.class, Load.class, LaunchWorkspace.class, TypeInto.class, EditScript.class,
@@ -379,16 +379,17 @@ public final class Frame {
 
     /**
      * A macro clicked, waiting on the person: which, the tab it plays in (the one in front at the click, so a
-     * question answered after the person moved on still goes where they meant), and the run, held for the answer.
+     * question answered after the person moved on still goes where they meant), what it presses there, worked out
+     * at the click, and the run, held for the answer.
      */
-    record Playing(Macro macro, long tab, Optional<Chain.Resume> held) {
+    record Playing(Macro macro, long tab, String press, Optional<Chain.Resume> held) {
 
         Playing holding(Chain.Resume run) {
-            return new Playing(macro, tab, Optional.of(run));
+            return new Playing(macro, tab, press, Optional.of(run));
         }
 
         Playing released() {
-            return new Playing(macro, tab, Optional.empty());
+            return new Playing(macro, tab, press, Optional.empty());
         }
     }
 
@@ -493,6 +494,7 @@ public final class Frame {
         Step<State, AskDelete> askDelete = b.step("askDeleteMacro", Frame::askDelete);
         Step<State, Gone> gone = b.step("deleteMacro", Frame::deleteMacro);
         Step<State, Kept> kept = b.step("keepMacro", Frame::keepMacro);
+        Step<State, Messages.MacroScriptOpened> macroScript = b.step("macroScriptOpened", Frame::macroScriptOpened);
 
         b.on(WindowOpened.TOPIC, begin)
                 .on(Startup.TOPIC, started)
@@ -522,7 +524,8 @@ public final class Frame {
                 .on(EditMacro.TOPIC, editMacro)
                 .on(ChangeMacro.TOPIC, changeMacro)
                 .on(MoveMacro.TOPIC, moveMacro)
-                .on(MacrosSaved.TOPIC, macrosSaved);
+                .on(MacrosSaved.TOPIC, macrosSaved)
+                .on(Messages.MacroScriptOpened.TOPIC, macroScript);
         ledger = b.build(inbox, "frame", CAPACITY);
 
         closing(Chain.start("close tab", ledger, closeAsked).on(CloseAsked.TOPIC), ask, finish, stop);
@@ -946,37 +949,44 @@ public final class Frame {
     }
 
     /**
-     * A macro clicked: played in the tab in front at once, or asked about first when it has a question. One whose keys
-     * are spelled wrong, or that runs a script (not built yet), says so instead, and does nothing.
+     * A macro clicked: what it presses worked out for the tab in front (its keys, or the command line that runs its
+     * script in that tab's shell, {@link MacroScript}), then pressed there at once, or asked about first when it has a
+     * question. One that presses nothing, whose keys are spelled wrong, or whose script cannot be typed in that shell,
+     * says so instead, and does nothing.
      */
     private static State macroClicked(State s, MacroClicked c, Out out) {
         Optional<Macro> found = s.macro(c.id());
-        if (found.isEmpty() || s.tab(s.front()).isEmpty()) {
+        Optional<Tab> tab = s.tab(s.front());
+        if (found.isEmpty() || tab.isEmpty()) {
             return s;
         }
         Macro m = found.get();
+        String press;
         if (!m.script().isBlank()) {
-            out.send(Ask.TOPIC, tell("Script macros are not built yet",
-                    "“" + m.called() + "” runs " + m.script() + ", and MainFrame cannot run a macro's "
-                            + "script yet. Its keys macros work."));
-            return s;
-        }
-        if (m.keys().isEmpty()) {
+            MacroScript.Press p = MacroScript.press(tab.get().line(), m.script());
+            if (!p.ok()) {
+                out.send(Ask.TOPIC, tell("“" + m.called() + "” cannot run its script here", p.problem()));
+                return s;
+            }
+            press = p.keys();
+        } else if (m.keys().isEmpty()) {
             out.send(Ask.TOPIC, tell("“" + m.called() + "” presses nothing yet",
-                    "Give it keys in the Macro window: right-click it, then Edit macro…"));
+                    "Give it keys or a script in the Macro window: right-click it, then Edit macro…"));
             return s;
-        }
-        MacroKeys.Spelled keys = MacroKeys.parse(m.keys());
-        if (!keys.ok()) {
-            out.send(Ask.TOPIC, tell("“" + m.called() + "” cannot be played", keys.problem()));
-            return s;
+        } else {
+            MacroKeys.Spelled keys = MacroKeys.parse(m.keys());
+            if (!keys.ok()) {
+                out.send(Ask.TOPIC, tell("“" + m.called() + "” cannot be played", keys.problem()));
+                return s;
+            }
+            press = m.keys();
         }
         if (m.confirm().isBlank()) {
-            out.send(Play.TOPIC, new Play(s.front(), m.keys()));
+            out.send(Play.TOPIC, new Play(s.front(), press));
             return s;
         }
         out.result(new Confirm());
-        return s.withPlaying(out.run(), new Playing(m, s.front(), Optional.empty()));
+        return s.withPlaying(out.run(), new Playing(m, s.front(), press, Optional.empty()));
     }
 
     /** Ask the macro's own question, and hold the run for the answer. The question's number is the run's. */
@@ -987,14 +997,23 @@ public final class Frame {
         return s.withPlaying(out.run(), p.holding(out.holdForPerson()));
     }
 
-    /** Yes: played in the tab it was clicked for, if that tab is still there. */
+    /** Yes: pressed in the tab it was clicked for, if that tab is still there, as worked out for it at the click. */
     private static State playMacro(State s, Approved yes, Out out) {
         Playing p = s.playing().get(out.run());
         if (s.tab(p.tab()).isPresent()) {
-            out.send(Play.TOPIC, new Play(p.tab(), p.macro().keys()));
+            out.send(Play.TOPIC, new Play(p.tab(), p.press()));
         }
         return s.withoutPlaying(out.run());
     }
+
+    /** A macro's script was made or opened: a dialog if something stopped it. */
+    private static State macroScriptOpened(State s, Messages.MacroScriptOpened o, Out out) {
+        if (!o.problem().isBlank()) {
+            out.send(Ask.TOPIC, tell(o.title(), o.problem()));
+        }
+        return s;
+    }
+
 
     private static State skipMacro(State s, Declined no, Out out) {
         return s.withoutPlaying(out.run());

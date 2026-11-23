@@ -32,6 +32,7 @@ import dev.mainframe.core.Messages.NewMacro;
 import dev.mainframe.core.Messages.EditMacro;
 import dev.mainframe.core.Messages.MoveMacro;
 import dev.mainframe.core.Messages.DeleteMacro;
+import dev.mainframe.core.Messages.EditMacroScript;
 import dev.mainframe.core.MacroKeys;
 import dev.vexelray.gui.icons.IconView;
 import dev.vexelray.gui.widget.Tooltip;
@@ -146,6 +147,7 @@ final class View {
     private final Sender<EditMacro> editMacro;
     private final Sender<MoveMacro> moveMacro;
     private final Sender<DeleteMacro> deleteMacro;
+    private final Sender<EditMacroScript> editScript;
 
     /** Each macro's button, by the macro's id, and which macro each button's address is. */
     private final Map<Long, MacroButton> macroButtons = new HashMap<>();
@@ -205,7 +207,8 @@ final class View {
             Sender<WorkspacesPage.Key> workspacesKeys, Sender<EditWorkspaces> editWorkspaces, Sender<EditEnv> editEnv,
             dev.vexelray.framework.core.Timer timer, Sender<Intent> intents, Sender<MacroClicked> macroClicked,
             Sender<NewMacro> newMacro, Sender<EditMacro> editMacro, Sender<MoveMacro> moveMacro,
-            Sender<DeleteMacro> deleteMacro) {
+            Sender<DeleteMacro> deleteMacro, Sender<EditMacroScript> editScript) {
+        this.editScript = editScript;
         this.macroClicked = macroClicked;
         this.newMacro = newMacro;
         this.editMacro = editMacro;
@@ -482,8 +485,14 @@ final class View {
             b.show(macro);
             byMacro.put(b.button().address(), macro.id());
             gui.landmark(Landmarks.macro(++place), b.button().node());
-            gui.menu(b.button().node(), dev.vexelray.gui.core.input.Menu.builder()
-                    .item(Icon.EDIT, "Edit macro…", editMacro, new EditMacro(macro.id()))
+            dev.vexelray.gui.core.input.Menu.Builder menu = dev.vexelray.gui.core.input.Menu.builder()
+                    .item(Icon.EDIT, "Edit macro…", editMacro, new EditMacro(macro.id()));
+            if (!macro.script().isBlank()) {
+                // Opens the script in VexelRay IDE; the shell is only what a new one would be written for.
+                menu.item(Icon.FILE, "Edit script", editScript, new EditMacroScript(macro.id(), macro.script(),
+                        macro.label(), dev.mainframe.core.MacroScript.Shell.platform()));
+            }
+            gui.menu(b.button().node(), menu
                     .separator()
                     .item(Icon.ARROW_LEFT, "Move left", moveMacro, new MoveMacro(macro.id(), -1))
                     .item(Icon.ARROW_RIGHT, "Move right", moveMacro, new MoveMacro(macro.id(), 1))

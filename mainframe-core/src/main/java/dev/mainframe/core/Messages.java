@@ -613,6 +613,10 @@ public final class Messages {
         public Macro withConfirm(String c) {
             return new Macro(id, label, icon, colour, effect, keys, script, c);
         }
+
+        public Macro withScript(String s) {
+            return new Macro(id, label, icon, colour, effect, keys, s, confirm);
+        }
     }
 
     /** The name of the Macro window, declared in {@code -gui}'s recipes: what the frame shows and hides. */
@@ -699,5 +703,22 @@ public final class Messages {
      */
     public record Play(long id, String keys) {
         public static final Topic<Play> TOPIC = Topic.edge(Play.class);
+    }
+
+    /**
+     * Open a script macro's script in VexelRay IDE; with {@code script} blank, make one first, in {@code shell}'s
+     * language, named from {@code label}, in the macros' folder beside the settings. {@code macro} is the macro it is
+     * for, which the answer names. A view → the job.
+     */
+    public record EditMacroScript(long macro, String script, String label, MacroScript.Shell shell) {
+        public static final Topic<EditMacroScript> TOPIC = Topic.edge(EditMacroScript.class);
+    }
+
+    /**
+     * {@link EditMacroScript}'s answer: the script, made or as it was, and blank {@code title} and {@code problem} when
+     * it is open in the IDE; else what a dialog says and why. A script made is named even when it could not be opened.
+     */
+    public record MacroScriptOpened(long macro, String script, String title, String problem) {
+        public static final Topic<MacroScriptOpened> TOPIC = Topic.edge(MacroScriptOpened.class);
     }
 }
