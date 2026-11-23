@@ -55,6 +55,7 @@ final class Ui {
     private final Node renaming;
     private final Node actionBar;
     private final Node macros;
+    private final IconButton newMacro;
     private final TextField text;
     private final Button send;
 
@@ -95,10 +96,13 @@ final class Ui {
         gui.landmark(Landmarks.ACTION_SEND, send.node());
         new Tooltip(gui).attach(send.node(), "Type this into the tab in front and press Enter there (Ctrl+Enter). "
                 + "Enter in the field starts a new line.");
-        // The person's macros, above the field: the view keeps a button per macro and arranges them here. Hidden while
-        // there are none, so an empty bar is the field alone. More than fit scroll sideways.
+        // The person's macros, above the field: the view keeps a button per macro and arranges them here, the + last,
+        // which makes a new one. So the row is there with none, and the + is how the first is made. More than fit
+        // scroll sideways.
+        newMacro = new IconButton(gui, Icon.PLUS, "New macro").name(Landmarks.NEW_MACRO).tip("New macro");
+        gui.landmark(Landmarks.NEW_MACRO, newMacro.node());
         macros = gui.row().gap(Length.dp(6)).alignItems(AlignItems.CENTER).width(Length.FILL).scroll(true, false)
-                .visible(false);
+                .children(newMacro.node());
         gui.landmark(Landmarks.MACROS, macros);
         Node input = gui.row().gap(Length.dp(8)).alignItems(AlignItems.END).width(Length.FILL)
                 .children(text.node(), send.node());
@@ -135,9 +139,14 @@ final class Ui {
         actionBar.visible(shown);
     }
 
-    /** The row the macros' buttons stand in, in their order: the view's to fill ({@code arrange}), shown while it holds any. */
+    /** The row the macros' buttons stand in, in their order, then the +: the view's to fill ({@code arrange}). */
     Node macros() {
         return macros;
+    }
+
+    /** The + at the end of the macros: a new one. */
+    IconButton newMacro() {
+        return newMacro;
     }
 
     Tabs tabs() {

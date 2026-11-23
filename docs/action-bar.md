@@ -233,3 +233,32 @@ nothing on Escape; and a macro spelled `{Hyper+Q}` saying which keys there are, 
 - **The colours** are roles worked out from the palette at the accent's lightness, as the theme's own caution and
   success colours are (`MacroLook`), so they follow the light and dark looks with nothing declared per look. The
   icons are thirty of the suite's set; none are drawn new yet.
+
+## Slice 3, as built
+
+Built 2026-11-23 and seen live with `ottermate` on an empty home: the + on an empty bar making *New macro* and opening
+the Macro window on it; the label typed, the icon and colour picked, the preview following; `{Hyper}` in the keys said
+wrong in red as it was typed, then put right; *Done*, and the macro running its line; a second made, moved left by its
+menu, the first opened by *Edit macro…* with everything as left, and the other deleted after its question. The file
+followed every step.
+
+- **The + is always there**, at the end of the macros' row, so the row shows with no macros and is how the first is
+  made. A new macro is *New macro*, a play icon in ink, pressing nothing; clicking one that presses nothing says so.
+  So a row with no keys and no script is kept when the file is read (slice 2 left it off the bar).
+- **The window is `MacroPage` and `MacroView`**, a named satellite as Settings is (`Recipes.macro`). The frame shows it
+  (`WindowCommand.show("macro")`) and names the macro (`Editing`); *Done* hides it; deleting the macro it shows hides
+  it too.
+- **The window keeps its own copy of the macro while it shows it**, and sends the whole of it with each touch
+  (`ChangeMacro`). Only this window changes what a macro says (moving and deleting do not), so it never waits on the
+  frame's echo, and a touch made before the echo of the last one is never undone by it. `ViewTest` holds that: an icon,
+  then a colour, then a late echo of the first, then an effect, and all three are in the last change sent. A change
+  that changes nothing (the window filling its fields for another macro) is nothing to the frame.
+- **Saved after every change, one write in flight** (`WriteMacros`): a change made while a write is out is owed, and
+  the latest is written when it answers, as the settings are. A failed write is said in a dialog.
+- **The frame's bar state is one record, `Frame.Bar`**: the macros, the ids given out, the plays and deletes waiting on
+  an answer, the macro in the window, and the write in flight.
+- **Delete asks**, from the menu and from the window, through the same chain pattern as a macro's question.
+- **The swatches** are the suite's filled dot in each colour, the chosen one a tick in its colour; an icon chosen is
+  the toggle's accent and glow. *Outline* is offered, with a note under the effects that it draws plain (FN-31).
+- **Not driven live:** *Delete…* in the window (the frame test holds it: the window hides), and two MainFrame windows
+  editing macros at once, which would each write the file whole; the last write wins.

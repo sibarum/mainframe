@@ -35,8 +35,11 @@ final class Landmarks {
     /** The action bar's Send. */
     static final String ACTION_SEND = "action-send";
 
-    /** The row of the person's macro buttons on the action bar, there while it holds any. */
+    /** The row of the person's macro buttons on the action bar, the + last. */
     static final String MACROS = "macros";
+
+    /** The + at the end of the macros: a new one, opened in the Macro window. */
+    static final String NEW_MACRO = "new-macro";
 
     /** A macro's button, by its place on the bar from 1: {@code macro-1} is the first. */
     static String macro(int place) {

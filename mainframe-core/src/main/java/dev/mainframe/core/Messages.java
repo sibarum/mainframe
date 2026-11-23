@@ -579,10 +579,90 @@ public final class Messages {
     public record Macro(long id, String label, String icon, Swatch colour, Effect effect, String keys, String script,
                         String confirm) {
 
-        /** What a dialog about it calls it: its label, else its keys. */
-        public String called() {
-            return label.isBlank() ? keys.isBlank() ? script : keys : label;
+        /** What a new macro starts as: nothing to press yet, so it does nothing until it is given keys. */
+        public static Macro blank(long id) {
+            return new Macro(id, "New macro", "play", Swatch.INK, Effect.PLAIN, "", "", "");
         }
+
+        /** What a dialog about it calls it: its label, else its keys, else its script, else "This macro". */
+        public String called() {
+            String c = label.isBlank() ? keys.isBlank() ? script : keys : label;
+            return c.isBlank() ? "This macro" : c;
+        }
+
+        public Macro withLabel(String l) {
+            return new Macro(id, l, icon, colour, effect, keys, script, confirm);
+        }
+
+        public Macro withIcon(String i) {
+            return new Macro(id, label, i, colour, effect, keys, script, confirm);
+        }
+
+        public Macro withColour(Swatch c) {
+            return new Macro(id, label, icon, c, effect, keys, script, confirm);
+        }
+
+        public Macro withEffect(Effect e) {
+            return new Macro(id, label, icon, colour, e, keys, script, confirm);
+        }
+
+        public Macro withKeys(String k) {
+            return new Macro(id, label, icon, colour, effect, k, script, confirm);
+        }
+
+        public Macro withConfirm(String c) {
+            return new Macro(id, label, icon, colour, effect, keys, script, c);
+        }
+    }
+
+    /** The name of the Macro window, declared in {@code -gui}'s recipes: what the frame shows and hides. */
+    public static final String MACRO_WINDOW = "macro";
+
+    /** The + at the end of the bar's macros: a new one, made and opened in the Macro window. View → frame. */
+    public record NewMacro() {
+        public static final Topic<NewMacro> TOPIC = Topic.edge(NewMacro.class);
+    }
+
+    /** <i>Edit macro…</i> on a macro's own menu: open it in the Macro window. View → frame. */
+    public record EditMacro(long id) {
+        public static final Topic<EditMacro> TOPIC = Topic.edge(EditMacro.class);
+    }
+
+    /**
+     * The macro the Macro window shows, as the frame has it now; empty for none (it was deleted). Frame → the window's
+     * view. The last said counts.
+     */
+    public record Editing(Optional<Macro> macro) {
+        public static final Topic<Editing> TOPIC = Topic.state(Editing.class);
+    }
+
+    /** The person changed the macro in the Macro window: it is {@code macro} now. The window's view → frame. */
+    public record ChangeMacro(Macro macro) {
+        public static final Topic<ChangeMacro> TOPIC = Topic.edge(ChangeMacro.class);
+    }
+
+    /** <i>Move left</i> ({@code by} -1) or <i>Move right</i> (1) on a macro's own menu. View → frame. */
+    public record MoveMacro(long id, int by) {
+        public static final Topic<MoveMacro> TOPIC = Topic.edge(MoveMacro.class);
+    }
+
+    /** <i>Delete…</i>, on a macro's menu or in the Macro window: asked, then gone. A view → frame. */
+    public record DeleteMacro(long id) {
+        public static final Topic<DeleteMacro> TOPIC = Topic.edge(DeleteMacro.class);
+    }
+
+    /** Write every macro to the file ({@link SaveMacros}). {@code seq} numbers them; the frame has one in flight. */
+    public record SaveMacros(long seq, List<Macro> all) {
+        public static final Topic<SaveMacros> TOPIC = Topic.edge(SaveMacros.class);
+
+        public SaveMacros {
+            all = List.copyOf(all);
+        }
+    }
+
+    /** {@link SaveMacros}'s reply: blank when written, else why not, as a person would be told it. */
+    public record MacrosSaved(long seq, String problem) {
+        public static final Topic<MacrosSaved> TOPIC = Topic.edge(MacrosSaved.class);
     }
 
     /** Read the macros' file ({@link ReadMacros}): asked as the main window opens. */

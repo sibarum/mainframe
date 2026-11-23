@@ -84,10 +84,15 @@ A right-click copies the selection, or pastes when nothing is selected.
 
 ## Macros
 
-The action bar holds your macro buttons, above its field, read from `~/.mainframe/macros.csv` when MainFrame starts.
-A row is a button: its `label`, `icon` (one of the names in `MacroLook`, such as `play`, `refresh`, `trash`),
-`colour` (`ink`, `blue`, `teal`, `green`, `amber`, `orange`, `red`, `violet`), `effect` (`plain`, `glow`, `shadow`,
-`bold`), the `keys` it presses in the tab in front, and a `confirm` question to ask first, or blank for none:
+The action bar holds your macro buttons, above its field. The **+** after them makes one and opens it in the **Macro**
+window: its label, an icon from the library, a colour, an effect, the keys it presses in the tab in front, and a
+question to ask first (blank for none). Each is changed as you touch it, and the keys say there and then if one is
+spelled wrong. A macro's right-click menu has *Edit macro…*, *Move left*, *Move right* and *Delete…* (which asks).
+
+They are kept in `~/.mainframe/macros.csv`, which you can also edit by hand while MainFrame is closed. A row is a
+button: its `label`, `icon` (one of the names in `MacroLook`, such as `play`, `refresh`, `trash`), `colour` (`ink`,
+`blue`, `teal`, `green`, `amber`, `orange`, `red`, `violet`), `effect` (`plain`, `glow`, `shadow`, `bold`), `keys`,
+and `confirm`:
 
 ```
 label,icon,colour,effect,keys,confirm
@@ -96,8 +101,8 @@ Quit vim,stop,red,bold,{Esc}:q!{Enter},Leave without saving?
 ```
 
 Keys are text as itself, and in braces a key with any of Ctrl, Alt and Shift: `{Enter}`, `{Esc}`, `{Tab}`, `{Up}`,
-`{Ctrl+C}`, `{Alt+B}`, `{F5}`; `{{}` is a brace. A window to make and edit them, and macros that run a script, are
-coming ([docs/action-bar.md](docs/action-bar.md)).
+`{Ctrl+C}`, `{Alt+B}`, `{F5}`; `{{}` is a brace. Macros that run a script are coming
+([docs/action-bar.md](docs/action-bar.md)).
 
 ## Tabs
 

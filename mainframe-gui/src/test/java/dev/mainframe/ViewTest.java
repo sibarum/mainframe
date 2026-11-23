@@ -110,7 +110,9 @@ class ViewTest {
         shell.bus().subscribe(OpenAsked.TOPIC, heard::add);
         for (var t : List.of(Select.TOPIC, NewWorkspace.TOPIC, RenameWorkspace.TOPIC, DeleteWorkspace.TOPIC, AddRow.TOPIC,
                 MoveRow.TOPIC, RenameRow.TOPIC, Undo.TOPIC, EditWorkspaces.TOPIC, dev.mainframe.core.Messages.EditEnv.TOPIC,
-                dev.mainframe.core.Messages.EditScript.TOPIC, dev.mainframe.core.Messages.MacroClicked.TOPIC)) {
+                dev.mainframe.core.Messages.EditScript.TOPIC, dev.mainframe.core.Messages.MacroClicked.TOPIC,
+                dev.mainframe.core.Messages.NewMacro.TOPIC, dev.mainframe.core.Messages.ChangeMacro.TOPIC,
+                dev.mainframe.core.Messages.DeleteMacro.TOPIC, dev.vexelray.framework.core.WindowCommand.TOPIC)) {
             subscribe(t);
         }
     }
@@ -540,6 +542,75 @@ class ViewTest {
         eventually("the keys, as one", () -> heard.contains(new Typed(3, "ls\u001b[A\u0003\u001bb\r")));
         eventually("an Enter in it: submitted", () -> heard.contains(new Submitted(3)));
         assertEquals(1, heard.stream().filter(m -> m instanceof Touched).count());
+    }
+
+    // ------------------------------------------------------------------ the Macro window (slice 3)
+
+    @Test
+    void thePlusAtTheEndOfTheMacrosAsksForANewOne() throws Exception {
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(wiring.ui().newMacro().address()));
+        eventually("a new macro asked for", () -> heard.contains(new dev.mainframe.core.Messages.NewMacro()));
+    }
+
+    /** The last change the Macro window sent, or null. */
+    private dev.mainframe.core.Messages.Macro lastChange() {
+        dev.mainframe.core.Messages.Macro m = null;
+        for (Object o : heard) {
+            if (o instanceof dev.mainframe.core.Messages.ChangeMacro c) {
+                m = c.macro();
+            }
+        }
+        return m;
+    }
+
+    @Test
+    void theMacroWindowShowsTheMacroNamedAndEachTouchIsTheWholeMacroChanged() throws Exception {
+        MacroPage page = wiring.macro();
+        dev.mainframe.core.Messages.Macro m = macro(5, "Status", "git status{Enter}");
+        shell.bus().publish(dev.mainframe.core.Messages.Editing.TOPIC,
+                new dev.mainframe.core.Messages.Editing(java.util.Optional.of(m)));
+        eventually("shown", () -> page.macro().equals(java.util.Optional.of(m)));
+
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(page.iconAddress("stop")));
+        eventually("the icon", () -> m.withIcon("stop").equals(lastChange()));
+        // Made from what the window has made of it, not from the frame's last word: the icon is kept.
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(page.colourAddress(dev.mainframe.core.Swatch.RED)));
+        eventually("the colour, with the icon", () ->
+                m.withIcon("stop").withColour(dev.mainframe.core.Swatch.RED).equals(lastChange()));
+        // The frame's echo of the first change, arriving late, takes nothing back.
+        shell.bus().publish(dev.mainframe.core.Messages.Editing.TOPIC,
+                new dev.mainframe.core.Messages.Editing(java.util.Optional.of(m.withIcon("stop"))));
+        shell.bus().publish(Segment.CHANGED, new Segment.Changed(page.effectAddress(), dev.mainframe.core.Effect.BOLD));
+        eventually("the effect, with the rest", () -> m.withIcon("stop").withColour(dev.mainframe.core.Swatch.RED)
+                .withEffect(dev.mainframe.core.Effect.BOLD).equals(lastChange()));
+
+        shell.bus().publish(TextField.CHANGED, new TextField.Changed(page.keysAddress(), "{Hyper+Q}", 1));
+        eventually("the keys", () -> lastChange() != null && lastChange().keys().equals("{Hyper+Q}"));
+        assertTrue(page.keysWrong(), "and the window says they are wrong");
+        shell.bus().publish(TextField.CHANGED, new TextField.Changed(page.labelAddress(), "Odd", 2));
+        eventually("the label", () -> lastChange().label().equals("Odd") && lastChange().keys().equals("{Hyper+Q}"));
+
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(page.deleteAddress()));
+        eventually("delete asked", () -> heard.contains(new dev.mainframe.core.Messages.DeleteMacro(5)));
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(page.doneAddress()));
+        eventually("the window put away",
+                () -> heard.contains(dev.vexelray.framework.core.WindowCommand.hide(MacroPage.KEY)));
+    }
+
+    @Test
+    void anotherMacroNamedIsShownWhole() throws Exception {
+        MacroPage page = wiring.macro();
+        shell.bus().publish(dev.mainframe.core.Messages.Editing.TOPIC,
+                new dev.mainframe.core.Messages.Editing(java.util.Optional.of(macro(5, "Status", "s{Enter}"))));
+        eventually("the first", () -> page.macro().map(dev.mainframe.core.Messages.Macro::id).equals(java.util.Optional.of(5L)));
+        dev.mainframe.core.Messages.Macro other = macro(6, "Quit", "{Esc}:q{Enter}");
+        shell.bus().publish(dev.mainframe.core.Messages.Editing.TOPIC,
+                new dev.mainframe.core.Messages.Editing(java.util.Optional.of(other)));
+        eventually("the second", () -> page.macro().equals(java.util.Optional.of(other)));
+        for (int i = 0; i < 5; i++) {
+            VexelApplication.frame(shell);
+        }
+        assertEquals(java.util.Optional.of(other), page.macro(), "filling its fields changed nothing");
     }
 
     // ------------------------------------------------------------------ the Workspaces window

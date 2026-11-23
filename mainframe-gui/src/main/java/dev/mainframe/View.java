@@ -28,6 +28,10 @@ import dev.mainframe.core.Messages.Macro;
 import dev.mainframe.core.Messages.MacroClicked;
 import dev.mainframe.core.Messages.Macros;
 import dev.mainframe.core.Messages.Play;
+import dev.mainframe.core.Messages.NewMacro;
+import dev.mainframe.core.Messages.EditMacro;
+import dev.mainframe.core.Messages.MoveMacro;
+import dev.mainframe.core.Messages.DeleteMacro;
 import dev.mainframe.core.MacroKeys;
 import dev.vexelray.gui.icons.IconView;
 import dev.vexelray.gui.widget.Tooltip;
@@ -138,6 +142,10 @@ final class View {
     private final java.util.Set<Long> touchedTabs = new java.util.HashSet<>();
     private final Sender<Intent> intents;
     private final Sender<MacroClicked> macroClicked;
+    private final Sender<NewMacro> newMacro;
+    private final Sender<EditMacro> editMacro;
+    private final Sender<MoveMacro> moveMacro;
+    private final Sender<DeleteMacro> deleteMacro;
 
     /** Each macro's button, by the macro's id, and which macro each button's address is. */
     private final Map<Long, MacroButton> macroButtons = new HashMap<>();
@@ -195,8 +203,14 @@ final class View {
             Sender<WindowCommand> windows, Sender<OpenAsked> openAsked, Sender<Touched> touched,
             OpenPage open, Sender<OpenPage.Key> openKeys, WorkspacesPage workspaces,
             Sender<WorkspacesPage.Key> workspacesKeys, Sender<EditWorkspaces> editWorkspaces, Sender<EditEnv> editEnv,
-            dev.vexelray.framework.core.Timer timer, Sender<Intent> intents, Sender<MacroClicked> macroClicked) {
+            dev.vexelray.framework.core.Timer timer, Sender<Intent> intents, Sender<MacroClicked> macroClicked,
+            Sender<NewMacro> newMacro, Sender<EditMacro> editMacro, Sender<MoveMacro> moveMacro,
+            Sender<DeleteMacro> deleteMacro) {
         this.macroClicked = macroClicked;
+        this.newMacro = newMacro;
+        this.editMacro = editMacro;
+        this.moveMacro = moveMacro;
+        this.deleteMacro = deleteMacro;
         this.editEnv = editEnv;
         this.timer = timer;
         this.editWorkspaces = editWorkspaces;
@@ -455,7 +469,8 @@ final class View {
 
     /**
      * The bar's macros, as the frame says them: a button each, kept by the macro's id and changed in place, arranged in
-     * the frame's order, so a button moved slides and one gone leaves. The row shows while it holds any.
+     * the frame's order with the + last, so a button moved slides and one gone leaves. Each has its own menu: edit it,
+     * move it along, or delete it.
      */
     @Subscribe
     public void macros(Macros m) {
@@ -463,10 +478,18 @@ final class View {
         List<Node> row = new ArrayList<>();
         int place = 0;
         for (Macro macro : m.all()) {
-            MacroButton b = macroButtons.computeIfAbsent(macro.id(), this::macroButton);
+            MacroButton b = macroButtons.computeIfAbsent(macro.id(), id -> MacroButton.of(gui, "macro-" + id));
             b.show(macro);
             byMacro.put(b.button().address(), macro.id());
             gui.landmark(Landmarks.macro(++place), b.button().node());
+            gui.menu(b.button().node(), dev.vexelray.gui.core.input.Menu.builder()
+                    .item(Icon.EDIT, "Edit macro…", editMacro, new EditMacro(macro.id()))
+                    .separator()
+                    .item(Icon.ARROW_LEFT, "Move left", moveMacro, new MoveMacro(macro.id(), -1))
+                    .item(Icon.ARROW_RIGHT, "Move right", moveMacro, new MoveMacro(macro.id(), 1))
+                    .separator()
+                    .item(Icon.TRASH, "Delete…", deleteMacro, new DeleteMacro(macro.id()))
+                    .build());
             now.add(macro.id());
             row.add(b.button().node());
         }
@@ -477,30 +500,8 @@ final class View {
             byMacro.values().remove(id);
             return true;
         });
+        row.add(ui.newMacro().node());
         ui.macros().arrange(row);
-        ui.macros().visible(!row.isEmpty());
-    }
-
-    /** A macro's button: the framework's {@code Button}, its label after an icon of the macro's own. */
-    private MacroButton macroButton(long id) {
-        Button button = new Button(gui, "").name("macro-" + id);
-        IconView icon = IconView.of(gui, MacroLook.icon("")).size(Length.rem(1f));
-        icon.node().hitInert(true);
-        button.node().insert(icon.node(), 0);
-        return new MacroButton(button, icon, new Tooltip(gui));
-    }
-
-    /** One macro's button and what is drawn in it. */
-    private record MacroButton(Button button, IconView icon, Tooltip tip) {
-
-        /** Say {@code m}: its label, icon, colour and effect, and in a tooltip what it does. */
-        void show(Macro m) {
-            button.label(m.label());
-            icon.icon(MacroLook.icon(m.icon())).tint(MacroLook.COLOURS.get(m.colour()));
-            MacroLook.EFFECTS.get(m.effect()).accept(icon);
-            String does = m.script().isBlank() ? "Presses " + m.keys() : "Runs " + m.script();
-            tip.attach(button.node(), m.confirm().isBlank() ? does : does + ", after asking.");
-        }
     }
 
     /**
@@ -702,6 +703,10 @@ final class View {
         Long macro = byMacro.get(m.button());
         if (macro != null) {
             macroClicked.send(new MacroClicked(macro));
+            return;
+        }
+        if (m.button().equals(ui.newMacro().address())) {
+            newMacro.send(new NewMacro());
             return;
         }
         if (m.button().equals(ui.send().address())) {

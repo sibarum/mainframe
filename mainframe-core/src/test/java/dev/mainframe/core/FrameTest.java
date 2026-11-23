@@ -92,7 +92,8 @@ class FrameTest {
                 Prefs.TOPIC, SavePrefs.TOPIC, Prepare.TOPIC, Notice.TOPIC, WorkspacesWanted.TOPIC, Tiles.TOPIC,
                 Load.TOPIC, LaunchWorkspace.TOPIC, Messages.TypeInto.TOPIC, Messages.EditScript.TOPIC,
                 CloseTab.TOPIC, WindowCommand.TOPIC, CloseShell.TOPIC, Ask.TOPIC, CloseAnswer.TOPIC,
-                Messages.MacrosWanted.TOPIC, Messages.Macros.TOPIC, Messages.Play.TOPIC)) {
+                Messages.MacrosWanted.TOPIC, Messages.Macros.TOPIC, Messages.Play.TOPIC, Messages.Editing.TOPIC,
+                Messages.SaveMacros.TOPIC)) {
             listen(heard, t);
         }
     }
@@ -765,5 +766,104 @@ class FrameTest {
         tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(2));
         assertEquals("Script macros are not built yet", took(Ask.class).getFirst().title());
         assertTrue(took(Messages.Play.class).isEmpty());
+    }
+
+    // ------------------------------------------------------------------ the Macro window (slice 3)
+
+    /** Two macros on the bar, read as the window opened. */
+    private void twoMacros() {
+        started(WORK);
+        tell(Messages.MacrosRead.TOPIC, new Messages.MacrosRead(List.of(macro(1, "Status", "git status{Enter}", "", ""),
+                macro(2, "Up", "{Up}", "", "")), ""));
+        sent.clear();
+    }
+
+    private List<String> labels() {
+        return frame.state().macros().stream().map(Messages.Macro::label).toList();
+    }
+
+    @Test
+    void thePlusMakesAMacroLastOnTheBarOpenInTheMacroWindowAndSaved() {
+        twoMacros();
+        tell(Messages.NewMacro.TOPIC, new Messages.NewMacro());
+        assertEquals(List.of("Status", "Up", "New macro"), labels());
+        assertEquals(Messages.Macro.blank(3), frame.state().macros().getLast(), "the next id, pressing nothing yet");
+        assertEquals(new Messages.Editing(java.util.Optional.of(Messages.Macro.blank(3))),
+                took(Messages.Editing.class).getLast());
+        assertTrue(took(WindowCommand.class).contains(WindowCommand.show(Messages.MACRO_WINDOW)));
+        assertEquals(List.of(new Messages.SaveMacros(1, frame.state().macros())), took(Messages.SaveMacros.class));
+    }
+
+    @Test
+    void aMacroWithNoKeysYetSaysSoWhenClicked() {
+        twoMacros();
+        tell(Messages.NewMacro.TOPIC, new Messages.NewMacro());
+        tell(Messages.MacroClicked.TOPIC, new Messages.MacroClicked(3));
+        assertEquals("“New macro” presses nothing yet", took(Ask.class).getFirst().title());
+        assertTrue(took(Messages.Play.class).isEmpty());
+    }
+
+    @Test
+    void editOpensTheWindowOnThatMacroAndAChangeIsTheBarsAndSaved() {
+        twoMacros();
+        tell(Messages.EditMacro.TOPIC, new Messages.EditMacro(2));
+        assertEquals(java.util.Optional.of(frame.state().macros().get(1)), took(Messages.Editing.class).getLast().macro());
+        Messages.Macro changed = frame.state().macros().get(1).withLabel("History").withColour(Swatch.RED);
+        tell(Messages.ChangeMacro.TOPIC, new Messages.ChangeMacro(changed));
+        assertEquals(List.of("Status", "History"), labels());
+        assertEquals(changed, took(Messages.Macros.class).getLast().all().get(1));
+        assertEquals(1, took(Messages.SaveMacros.class).size());
+        tell(Messages.ChangeMacro.TOPIC, new Messages.ChangeMacro(changed));
+        assertTrue(took(Messages.Macros.class).isEmpty(), "a change that changes nothing is nothing");
+        assertEquals(java.util.Optional.of(changed), took(Messages.Editing.class).getLast().macro(),
+                "the window told what it shows now");
+        tell(Messages.EditMacro.TOPIC, new Messages.EditMacro(99));
+        assertTrue(took(Messages.Editing.class).isEmpty(), "no such macro, no window");
+    }
+
+    @Test
+    void oneWriteInFlightAndTheLatestSentWhenItAnswers() {
+        twoMacros();
+        tell(Messages.MoveMacro.TOPIC, new Messages.MoveMacro(2, -1));
+        tell(Messages.MoveMacro.TOPIC, new Messages.MoveMacro(2, 1));
+        tell(Messages.MoveMacro.TOPIC, new Messages.MoveMacro(1, -1));
+        List<Messages.SaveMacros> saves = took(Messages.SaveMacros.class);
+        assertEquals(1, saves.size(), "the second and third wait for the first's answer");
+        assertEquals(List.of("Up", "Status"), saves.getFirst().all().stream().map(Messages.Macro::label).toList());
+        tell(Messages.MacrosSaved.TOPIC, new Messages.MacrosSaved(1, ""));
+        assertEquals(List.of(new Messages.SaveMacros(2, frame.state().macros())), took(Messages.SaveMacros.class),
+                "what is owed, as it is now");
+        tell(Messages.MacrosSaved.TOPIC, new Messages.MacrosSaved(2, "the disk is full"));
+        assertEquals("The macros were not saved", took(Ask.class).getFirst().title());
+        assertTrue(took(Messages.SaveMacros.class).isEmpty());
+    }
+
+    @Test
+    void moveStopsAtTheEnds() {
+        twoMacros();
+        tell(Messages.MoveMacro.TOPIC, new Messages.MoveMacro(1, -1));
+        tell(Messages.MoveMacro.TOPIC, new Messages.MoveMacro(2, 1));
+        assertEquals(List.of("Status", "Up"), labels());
+        assertTrue(took(Messages.Macros.class).isEmpty());
+    }
+
+    @Test
+    void deleteAsksAndOnlyDeleteDeletesClosingTheWindowOnIt() {
+        twoMacros();
+        tell(Messages.EditMacro.TOPIC, new Messages.EditMacro(1));
+        sent.clear();
+        tell(Messages.DeleteMacro.TOPIC, new Messages.DeleteMacro(1));
+        Ask asked = took(Ask.class).getFirst();
+        assertEquals("Delete “Status”?", asked.title());
+        tell(Answer.TOPIC, asked.answer(1));
+        assertEquals(List.of("Status", "Up"), labels(), "Cancel keeps it");
+        tell(Messages.DeleteMacro.TOPIC, new Messages.DeleteMacro(1));
+        tell(Answer.TOPIC, took(Ask.class).getFirst().answer(0));
+        assertEquals(List.of("Up"), labels());
+        assertEquals(new Messages.Editing(java.util.Optional.empty()), took(Messages.Editing.class).getLast());
+        assertTrue(took(WindowCommand.class).contains(WindowCommand.hide(Messages.MACRO_WINDOW)));
+        assertEquals(1, took(Messages.SaveMacros.class).size());
+        assertTrue(frame.state().bar().deleting().isEmpty());
+        assertEquals(0, frame.state().bar().editing());
     }
 }

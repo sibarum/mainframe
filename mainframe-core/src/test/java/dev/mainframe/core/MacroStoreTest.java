@@ -38,17 +38,20 @@ class MacroStoreTest {
     }
 
     @Test
-    void aRowThatDoesNothingIsLeftOffTheBarAndSaid() {
-        MacrosRead r = MacroStore.parse("label,keys\r\nEmpty,\r\nOne,a{Enter}\r\n", Path.of("macros.csv"));
-        assertEquals(1, r.all().size());
-        assertEquals(1, r.all().getFirst().id(), "numbered among those on the bar");
-        assertTrue(r.problem().contains("line 2 says no keys"), r.problem());
+    void aRowWithNoKeysYetIsKeptAndALineOfCommasIsNot() {
+        MacrosRead r = MacroStore.parse("label,keys\r\nNew macro,\r\n,,\r\nOne,a{Enter}\r\n", Path.of("macros.csv"));
+        assertEquals(List.of("New macro", "One"), r.all().stream().map(Macro::label).toList());
+        assertEquals(List.of(1L, 2L), r.all().stream().map(Macro::id).toList(), "numbered among those on the bar");
+        assertEquals("", r.problem());
     }
 
     @Test
-    void whatIsWrittenIsReadBack() {
+    void whatIsWrittenIsReadBack() throws Exception {
         List<Macro> all = List.of(new Macro(1, "Quit, now", "stop", Swatch.RED, Effect.BOLD, "{Esc}:q!{Enter}", "",
-                "Leave without saving?"));
-        assertEquals(all, MacroStore.parse(MacroStore.format(all), Path.of("macros.csv")).all());
+                "Leave without saving?"), Macro.blank(2));
+        Path file = home.resolve("deeper").resolve("macros.csv");
+        MacroStore.write(file, all);
+        assertEquals(new MacrosRead(all, ""), MacroStore.read(file));
+        assertTrue(Files.notExists(file.resolveSibling("macros.csv.tmp")), "written whole, through a sibling");
     }
 }

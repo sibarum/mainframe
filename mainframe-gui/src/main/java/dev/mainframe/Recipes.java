@@ -86,6 +86,15 @@ final class Recipes {
     }
 
     /**
+     * The Macro window: declared by name, a satellite of the main one, shown by the frame when a macro is made or
+     * <i>Edit macro…</i> is chosen (docs/action-bar.md, slice 3).
+     */
+    @Provides
+    MacroPage macro(Windows windows) {
+        return new MacroPage(windows.named(NamedWindow.of(MacroPage.KEY, "Macro", MacroPage.W, MacroPage.H).satellite()));
+    }
+
+    /**
      * The Workspaces window: declared by name, a satellite of the main one, opened by the {@code Workspaces}
      * component once it has read the workspaces (docs/workspaces-page.md).
      */

@@ -49,6 +49,12 @@ import dev.mainframe.core.Messages.Macros;
 import dev.mainframe.core.Messages.MacrosRead;
 import dev.mainframe.core.Messages.MacrosWanted;
 import dev.mainframe.core.Messages.Play;
+import dev.mainframe.core.Messages.NewMacro;
+import dev.mainframe.core.Messages.EditMacro;
+import dev.mainframe.core.Messages.ChangeMacro;
+import dev.mainframe.core.Messages.MoveMacro;
+import dev.mainframe.core.Messages.DeleteMacro;
+import dev.mainframe.core.Messages.MacrosSaved;
 import dev.vexelray.framework.api.Component;
 import dev.vexelray.framework.api.Hears;
 import dev.vexelray.framework.api.Publishes;
@@ -115,11 +121,12 @@ import java.util.Optional;
         Submitted.class, NewTab.class, Rename.class, CloseAsked.class, CloseRequested.class, Answer.class,
         ChangePrefs.class, PrefsSaved.class, Prepared.class, OpenAsked.class, Listed.class, OpenWorkspace.class,
         Loaded.class, Launched.class, OpenFolder.class, Touched.class, WorkspaceNames.class,
-        EditEnv.class, ScriptOpened.class, MacrosRead.class, MacroClicked.class})
+        EditEnv.class, ScriptOpened.class, MacrosRead.class, MacroClicked.class, NewMacro.class, EditMacro.class,
+        ChangeMacro.class, MoveMacro.class, DeleteMacro.class, MacrosSaved.class})
 @Publishes({StartupWanted.class, AddTab.class, Front.class, Header.class, OpenShell.class, Output.class, CloseTab.class,
         CloseShell.class, WindowCommand.class, Ask.class, CloseAnswer.class, Prefs.class, SavePrefs.class, Prepare.class,
         Notice.class, WorkspacesWanted.class, Tiles.class, Load.class, LaunchWorkspace.class, TypeInto.class, EditScript.class,
-        MacrosWanted.class, Macros.class, Play.class})
+        MacrosWanted.class, Macros.class, Play.class, Messages.Editing.class, Messages.SaveMacros.class})
 public final class Frame {
 
     /** How many of each message the frame's inbox holds. A resize is the busiest, and is a state topic. */
@@ -148,14 +155,12 @@ public final class Frame {
      * @param workspaces every workspace's name, for Settings
      * @param spare    the launch's one plain tab while nothing has been typed into it, which what Ctrl+O opens
      *                 replaces; {@link Messages#NO_TAB} for none
-     * @param macros   the action bar's macros, in its order
-     * @param playing  each macro waiting on the person's yes before it plays, by its run's id
+     * @param bar      the action bar's macros, and what the frame is in the middle of with them
      */
     @Withers
     record State(List<Tab> tabs, long front, long ids, Map<Long, Closing> closings, Preferences prefs,
                  List<ShellChoice> shells, String override, Path home, long saves, boolean saving,
-                 boolean unsaved, String workspace, List<String> workspaces, long spare, List<Macro> macros,
-                 Map<Long, Playing> playing)
+                 boolean unsaved, String workspace, List<String> workspaces, long spare, Bar bar)
             implements FrameStateWithers {
 
         State {
@@ -163,29 +168,47 @@ public final class Frame {
             closings = Map.copyOf(closings);
             shells = List.copyOf(shells);
             workspaces = List.copyOf(workspaces);
-            macros = List.copyOf(macros);
-            playing = Map.copyOf(playing);
         }
 
         static State initial() {
             return new State(List.of(), Messages.NO_TAB, 0, Map.of(), Preferences.DEFAULT, List.of(), "",
-                    Path.of("."), 0, false, false, "", List.of(), Messages.NO_TAB, List.of(), Map.of());
+                    Path.of("."), 0, false, false, "", List.of(), Messages.NO_TAB, Bar.EMPTY);
+        }
+
+        List<Macro> macros() {
+            return bar.macros();
+        }
+
+        Map<Long, Playing> playing() {
+            return bar.playing();
         }
 
         Optional<Macro> macro(long id) {
-            return macros.stream().filter(m -> m.id() == id).findFirst();
+            return bar.macros().stream().filter(m -> m.id() == id).findFirst();
         }
 
         State withPlaying(long run, Playing p) {
-            Map<Long, Playing> next = new HashMap<>(playing);
+            Map<Long, Playing> next = new HashMap<>(bar.playing());
             next.put(run, p);
-            return withPlaying(next);
+            return withBar(bar.withPlaying(next));
         }
 
         State withoutPlaying(long run) {
-            Map<Long, Playing> next = new HashMap<>(playing);
+            Map<Long, Playing> next = new HashMap<>(bar.playing());
             next.remove(run);
-            return withPlaying(next);
+            return withBar(bar.withPlaying(next));
+        }
+
+        State withDeleting(long run, Deleting d) {
+            Map<Long, Deleting> next = new HashMap<>(bar.deleting());
+            next.put(run, d);
+            return withBar(bar.withDeleting(next));
+        }
+
+        State withoutDeleting(long run) {
+            Map<Long, Deleting> next = new HashMap<>(bar.deleting());
+            next.remove(run);
+            return withBar(bar.withDeleting(next));
         }
 
         /** What a new tab runs: the launch's command line, else the chosen shell, else this platform's first. */
@@ -232,6 +255,31 @@ public final class Frame {
             Map<Long, Closing> next = new HashMap<>(closings);
             next.remove(run);
             return withClosings(next);
+        }
+    }
+
+    /**
+     * The action bar's macros, and what the frame is in the middle of with them (docs/action-bar.md).
+     *
+     * @param macros   in the bar's order
+     * @param ids      the last macro id given out; never reused, so a late message about a deleted one finds none
+     * @param playing  each macro waiting on the person's yes before it plays, by its run's id
+     * @param deleting each delete waiting on the person's yes, by its run's id
+     * @param editing  the macro the Macro window shows, or 0 for none
+     * @param saves    the last {@link Messages.SaveMacros} number given out
+     * @param saving   a save is in flight: the next waits for its answer, since jobs are in no order
+     * @param unsaved  a change was made while it was, and is saved when it answers
+     */
+    @Withers
+    record Bar(List<Macro> macros, long ids, Map<Long, Playing> playing, Map<Long, Deleting> deleting, long editing,
+               long saves, boolean saving, boolean unsaved) implements FrameBarWithers {
+
+        static final Bar EMPTY = new Bar(List.of(), 0, Map.of(), Map.of(), 0, 0, false, false);
+
+        Bar {
+            macros = List.copyOf(macros);
+            playing = Map.copyOf(playing);
+            deleting = Map.copyOf(deleting);
         }
     }
 
@@ -344,6 +392,30 @@ public final class Frame {
         }
     }
 
+    /** A macro's delete, waiting on the person: which, and the run, held for the answer. */
+    record Deleting(long macro, Optional<Chain.Resume> held) {
+
+        Deleting holding(Chain.Resume run) {
+            return new Deleting(macro, Optional.of(run));
+        }
+
+        Deleting released() {
+            return new Deleting(macro, Optional.empty());
+        }
+    }
+
+    /** A delete goes on: ask. */
+    record AskDelete() {
+    }
+
+    /** Delete it. */
+    record Gone() {
+    }
+
+    /** Keep it. */
+    record Kept() {
+    }
+
     /** A macro run goes on: ask its question. */
     record Confirm() {
     }
@@ -412,6 +484,15 @@ public final class Frame {
         Step<State, Confirm> confirm = b.step("confirmMacro", Frame::confirmMacro);
         Step<State, Approved> play = b.step("playMacro", Frame::playMacro);
         Step<State, Declined> skip = b.step("skipMacro", Frame::skipMacro);
+        Step<State, NewMacro> newMacro = b.step("newMacro", Frame::newMacro);
+        Step<State, EditMacro> editMacro = b.step("editMacro", Frame::editMacro);
+        Step<State, ChangeMacro> changeMacro = b.step("changeMacro", Frame::changeMacro);
+        Step<State, MoveMacro> moveMacro = b.step("moveMacro", Frame::moveMacro);
+        Step<State, MacrosSaved> macrosSaved = b.step("macrosSaved", Frame::macrosSaved);
+        Step<State, DeleteMacro> deleteAsked = b.step("deleteMacroAsked", Frame::deleteAsked);
+        Step<State, AskDelete> askDelete = b.step("askDeleteMacro", Frame::askDelete);
+        Step<State, Gone> gone = b.step("deleteMacro", Frame::deleteMacro);
+        Step<State, Kept> kept = b.step("keepMacro", Frame::keepMacro);
 
         b.on(WindowOpened.TOPIC, begin)
                 .on(Startup.TOPIC, started)
@@ -436,7 +517,12 @@ public final class Frame {
                 .on(Answer.TOPIC, answered)
                 .on(ChangePrefs.TOPIC, changed)
                 .on(PrefsSaved.TOPIC, saved)
-                .on(MacrosRead.TOPIC, macrosRead);
+                .on(MacrosRead.TOPIC, macrosRead)
+                .on(NewMacro.TOPIC, newMacro)
+                .on(EditMacro.TOPIC, editMacro)
+                .on(ChangeMacro.TOPIC, changeMacro)
+                .on(MoveMacro.TOPIC, moveMacro)
+                .on(MacrosSaved.TOPIC, macrosSaved);
         ledger = b.build(inbox, "frame", CAPACITY);
 
         closing(Chain.start("close tab", ledger, closeAsked).on(CloseAsked.TOPIC), ask, finish, stop);
@@ -446,6 +532,12 @@ public final class Frame {
                 .then(Confirm.class, ledger, confirm)
                 .then(Approved.class, ledger, play)
                 .or(Declined.class, ledger, skip)
+                .build();
+        // Deleting a macro: always asked, then gone or kept on the answer.
+        Chain.start("delete macro", ledger, deleteAsked).on(DeleteMacro.TOPIC)
+                .then(AskDelete.class, ledger, askDelete)
+                .then(Gone.class, ledger, gone)
+                .or(Kept.class, ledger, kept)
                 .build();
     }
 
@@ -733,9 +825,124 @@ public final class Frame {
     private static State macrosRead(State s, MacrosRead r, Out out) {
         out.send(Macros.TOPIC, new Macros(r.all()));
         if (!r.problem().isBlank()) {
-            out.send(Ask.TOPIC, tell("Some macros are not on the bar", r.problem()));
+            out.send(Ask.TOPIC, tell("The macros could not be read", r.problem()));
         }
-        return s.withMacros(r.all());
+        long ids = r.all().stream().mapToLong(Macro::id).max().orElse(0);
+        return s.withBar(s.bar().withMacros(r.all()).withIds(Math.max(ids, s.bar().ids())));
+    }
+
+    /** The bar's macros are {@code all} now: said to the views, to the Macro window if it shows one of them, and saved. */
+    private static State macrosNow(State s, List<Macro> all, Out out) {
+        State next = s.withBar(s.bar().withMacros(all));
+        out.send(Macros.TOPIC, new Macros(all));
+        long editing = next.bar().editing();
+        if (editing != 0) {
+            Optional<Macro> shown = next.macro(editing);
+            out.send(Messages.Editing.TOPIC, new Messages.Editing(shown));
+            if (shown.isEmpty()) {
+                out.send(WindowCommand.TOPIC, WindowCommand.hide(Messages.MACRO_WINDOW));
+                next = next.withBar(next.bar().withEditing(0));
+            }
+        }
+        return saveMacros(next, out);
+    }
+
+    /**
+     * Write the macros, or, with a write in flight, say that another is owed: jobs are in no order, so two writes in
+     * flight could land the older last. The answer sends what is owed ({@link #macrosSaved}).
+     */
+    private static State saveMacros(State s, Out out) {
+        Bar b = s.bar();
+        if (b.saving()) {
+            return s.withBar(b.withUnsaved(true));
+        }
+        long seq = b.saves() + 1;
+        out.send(Messages.SaveMacros.TOPIC, new Messages.SaveMacros(seq, b.macros()));
+        return s.withBar(b.withSaves(seq).withSaving(true).withUnsaved(false));
+    }
+
+    private static State macrosSaved(State s, MacrosSaved m, Out out) {
+        State next = s.withBar(s.bar().withSaving(false));
+        if (!m.problem().isBlank()) {
+            out.send(Ask.TOPIC, tell("The macros were not saved", m.problem()));
+        }
+        return next.bar().unsaved() ? saveMacros(next, out) : next;
+    }
+
+    /** The Macro window, showing {@code id}. */
+    private static State editing(State s, long id, Out out) {
+        out.send(Messages.Editing.TOPIC, new Messages.Editing(s.macro(id)));
+        out.send(WindowCommand.TOPIC, WindowCommand.show(Messages.MACRO_WINDOW));
+        return s.withBar(s.bar().withEditing(id));
+    }
+
+    /** The +: a macro that presses nothing yet, last on the bar, open in the Macro window to be made. */
+    private static State newMacro(State s, NewMacro n, Out out) {
+        long id = s.bar().ids() + 1;
+        List<Macro> all = new ArrayList<>(s.macros());
+        all.add(Macro.blank(id));
+        State next = macrosNow(s.withBar(s.bar().withIds(id)), all, out);
+        return editing(next, id, out);
+    }
+
+    private static State editMacro(State s, EditMacro e, Out out) {
+        return s.macro(e.id()).isPresent() ? editing(s, e.id(), out) : s;
+    }
+
+    /** A change in the Macro window: the macro is what it says now. One that changes nothing is nothing. */
+    private static State changeMacro(State s, ChangeMacro c, Out out) {
+        Optional<Macro> was = s.macro(c.macro().id());
+        if (was.isEmpty() || was.get().equals(c.macro())) {
+            return s;
+        }
+        List<Macro> all = new ArrayList<>(s.macros());
+        all.replaceAll(m -> m.id() == c.macro().id() ? c.macro() : m);
+        return macrosNow(s, all, out);
+    }
+
+    /** <i>Move left</i> or <i>Move right</i>: one place along, and no further than the ends. */
+    private static State moveMacro(State s, MoveMacro m, Out out) {
+        List<Macro> all = new ArrayList<>(s.macros());
+        int at = 0;
+        while (at < all.size() && all.get(at).id() != m.id()) {
+            at++;
+        }
+        int to = at + Integer.signum(m.by());
+        if (at == all.size() || to < 0 || to >= all.size()) {
+            return s;
+        }
+        all.add(to, all.remove(at));
+        return macrosNow(s, all, out);
+    }
+
+    /** Delete…: asked first, always. */
+    private static State deleteAsked(State s, DeleteMacro d, Out out) {
+        if (s.macro(d.id()).isEmpty()) {
+            return s;
+        }
+        out.result(new AskDelete());
+        return s.withDeleting(out.run(), new Deleting(d.id(), Optional.empty()));
+    }
+
+    private static State askDelete(State s, AskDelete a, Out out) {
+        Deleting d = s.bar().deleting().get(out.run());
+        String called = s.macro(d.macro()).map(Macro::called).orElse("this macro");
+        out.send(Ask.TOPIC, new Ask(out.run(), "Delete “" + called + "”?",
+                "Its button goes from the action bar. A script it runs stays where it is.", List.of("Delete", "Cancel"),
+                Frame.class));
+        return s.withDeleting(out.run(), d.holding(out.holdForPerson()));
+    }
+
+    private static State deleteMacro(State s, Gone g, Out out) {
+        Deleting d = s.bar().deleting().get(out.run());
+        State next = s.withoutDeleting(out.run());
+        List<Macro> all = new ArrayList<>(next.macros());
+        all.removeIf(m -> m.id() == d.macro());
+        return all.size() == next.macros().size() ? next : macrosNow(next, all, out);
+    }
+
+    private static State keepMacro(State s, Kept k, Out out) {
+        return s.withoutDeleting(out.run());
     }
 
     /**
@@ -752,6 +959,11 @@ public final class Frame {
             out.send(Ask.TOPIC, tell("Script macros are not built yet",
                     "“" + m.called() + "” runs " + m.script() + ", and MainFrame cannot run a macro's "
                             + "script yet. Its keys macros work."));
+            return s;
+        }
+        if (m.keys().isEmpty()) {
+            out.send(Ask.TOPIC, tell("“" + m.called() + "” presses nothing yet",
+                    "Give it keys in the Macro window: right-click it, then Edit macro…"));
             return s;
         }
         MacroKeys.Spelled keys = MacroKeys.parse(m.keys());
@@ -871,6 +1083,11 @@ public final class Frame {
         if (p != null && p.held().isPresent()) {
             out.resume(p.held().get(), a.button() == 0 ? new Approved() : new Declined());
             return s.withPlaying(a.id(), p.released());
+        }
+        Deleting d = s.bar().deleting().get(a.id());
+        if (d != null && d.held().isPresent()) {
+            out.resume(d.held().get(), a.button() == 0 ? new Gone() : new Kept());
+            return s.withDeleting(a.id(), d.released());
         }
         Closing c = s.closings().get(a.id());
         if (c == null || c.held().isEmpty()) {
