@@ -7,15 +7,16 @@ import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.input.Menu;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.LayoutEnums.Direction;
+import dev.vexelray.gui.core.layout.LayoutEnums.Justify;
 import dev.vexelray.gui.core.layout.Length;
 import dev.vexelray.gui.core.style.Role;
 import dev.vexelray.gui.icons.Icon;
+import dev.vexelray.gui.icons.IconView;
 import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.IconButton;
 import dev.vexelray.gui.widget.Tabs;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.gui.widget.TitleBar;
-import dev.vexelray.gui.widget.Tooltip;
 import sibarum.atchung.Sender;
 
 import java.util.EnumMap;
@@ -92,19 +93,25 @@ final class Ui {
                 .overhang(false);
         text.node().width(Length.grow(1f)).height(Length.rem(4.5f));
         gui.landmark(Landmarks.ACTION_TEXT, text.node());
-        send = new Button(gui, "Send").kind(Button.Kind.PRIMARY).name(Landmarks.ACTION_SEND);
+        // Send is the Enter key's symbol, since Enter is what it presses: the framework's primary Button with its label
+        // left empty and the icon put before it, as MacroButton does, and no gap so the icon sits in the middle.
+        // IconButton is icon-only but never filled (docs/framework-notes.md, FN-32). The row stretches it to the
+        // field's height, so the two line up top and bottom.
+        send = new Button(gui, "").kind(Button.Kind.PRIMARY).name(Landmarks.ACTION_SEND);
+        IconView sendIcon = IconView.of(gui, Icon.KEY_ENTER).size(Length.rem(1.5f)).tint(Role.ON_ACTION);
+        sendIcon.node().hitInert(true);
+        send.node().gap(Length.ZERO).justify(Justify.CENTER);
+        send.node().insert(sendIcon.node(), 0);
         gui.landmark(Landmarks.ACTION_SEND, send.node());
-        new Tooltip(gui).attach(send.node(), "Type this into the tab in front and press Enter there (Ctrl+Enter). "
-                + "Enter in the field starts a new line.");
         // The person's macros, above the field: the view keeps a button per macro and arranges them here, the + last,
         // which makes a new one. So the row is there with none, and the + is how the first is made. More than fit
         // scroll sideways.
-        newMacro = new IconButton(gui, Icon.PLUS, "New macro").name(Landmarks.NEW_MACRO).tip("New macro");
+        newMacro = new IconButton(gui, Icon.PLUS, "New macro").name(Landmarks.NEW_MACRO);
         gui.landmark(Landmarks.NEW_MACRO, newMacro.node());
         macros = gui.row().gap(Length.dp(6)).alignItems(AlignItems.CENTER).width(Length.FILL).scroll(true, false)
                 .children(newMacro.node());
         gui.landmark(Landmarks.MACROS, macros);
-        Node input = gui.row().gap(Length.dp(8)).alignItems(AlignItems.END).width(Length.FILL)
+        Node input = gui.row().gap(Length.dp(8)).alignItems(AlignItems.STRETCH).width(Length.FILL)
                 .children(text.node(), send.node());
         actionBar = gui.column().gap(Length.dp(6)).width(Length.FILL)
                 .padding(Length.dp(6), Length.dp(8)).background(Role.PANEL).visible(false)

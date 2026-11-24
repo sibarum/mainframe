@@ -438,3 +438,14 @@ in `Appearance`, a recipe or the wiring lets an application name an effect of it
 So a macro whose file says `outline` is kept as it says and drawn plain (`MacroLook`), until the framework has a way.
 What it could do: a list of extra shadelets on `Appearance` (or a recipe the wiring reads), composed into the shader
 the application draws with, and baked at build time as `FrameworkShader` is.
+
+## FN-32 · A Button cannot show an icon, and an IconButton cannot be primary 🔬
+
+The action bar's Send is the primary action, and the person asked for a symbol on it rather than the word. `Button`
+has a label and a badge and no icon; `IconButton` is icon-only but always a ghost, filled only under the pointer, with
+no `kind`. So Send is a primary `Button` with an empty label, an `IconView` inserted before it (tinted `ON_ACTION`, the
+colour `Button.paint` gives a primary's words), and the row's gap set to zero so the icon is centred, as `MacroButton`
+already does for a macro's icon. Its costs: the icon's colour does not follow the button's state (a disabled Send would
+keep a bright icon), and the button has no accessible name, since the label that would carry it is empty.
+What the framework could do: `Button.icon(IconSource)`, painted with the label's ink, with an icon-only form that keeps
+the label hidden as `IconButton` does; or a `kind` on `IconButton`.
