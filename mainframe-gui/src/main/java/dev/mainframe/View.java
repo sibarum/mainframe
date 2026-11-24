@@ -196,6 +196,9 @@ final class View {
     /** Whether the action bar's field has the keyboard, as the focus events last said. */
     private boolean inField;
 
+    /** The key map's Send, whose chord the Send button says ({@link #showSendChord}). */
+    private Action sendAction;
+
     /** The tab whose new name is being typed, or {@link dev.mainframe.core.Messages#NO_TAB}. */
     private long renamingTab = dev.mainframe.core.Messages.NO_TAB;
 
@@ -240,6 +243,7 @@ final class View {
         this.glyphs = fonts.layout(fonts.face("mono"));
         tabs.action(RENAME).action(ENV_TAB).action(ENV_WORKSPACE).action(CLOSE);
         commands(keys, open, openKeys, workspaces, workspacesKeys);
+        showSendChord();   // the default for now: the person's own chords are read after the tree is built
         ui.menu(false, intents, windows, openAsked, editWorkspaces);
         // A double-click on a header renames its tab. The bar says nothing of one, so the tree's clicks are read,
         // in a mailbox of the widgets' tick like every other the view has (FN-11).
@@ -278,7 +282,7 @@ final class View {
                 .sends(workspacesKeys, new WorkspacesPage.Key(false))
                 .within(workspaces.gui(), workspaces.root(), ClaimScope.VISIBLE);
         // The action bar's Ctrl+Enter, in its field only: Enter there is a new line, as in any many-line field.
-        command(keys, "action.send", "Send the action bar's text", Command.SEND,
+        sendAction = command(keys, "action.send", "Send the action bar's text", Command.SEND,
                 Shortcut.of(Key.ENTER, Modifier.CONTROL)).within(gui, ui.actionText().node(), ClaimScope.FOCUSED);
         terminal.add(command(keys, "terminal.copy", "Copy the selection", Command.COPY,
                 Shortcut.of(Key.C, Modifier.CONTROL, Modifier.SHIFT)));
@@ -395,6 +399,9 @@ final class View {
         boolean bar = next.actionBar() != prefs.actionBar();
         prefs = next;
         if (bar) {
+            if (next.actionBar()) {
+                showSendChord();
+            }
             ui.actionBar(next.actionBar());
             ui.menu(next.actionBar(), intents, windows, openAsked, editWorkspaces);
             // The keyboard follows a bar the person just showed or hid; one shown at launch leaves it on the terminal.
@@ -428,7 +435,21 @@ final class View {
     private void focused(dev.vexelray.gui.core.input.FocusEvent e) {
         if (e.nodeId() == ui.actionText().node().id()) {
             inField = e.gained();
+            if (e.gained()) {
+                showSendChord();
+            }
         }
+    }
+
+    /**
+     * Send's label: the chord that sends from the field, as the key map has it now (the first, if the person gave it
+     * more than one), or "Send" while it has none. The key map tells nobody of a rebind (docs/framework-notes.md,
+     * FN-32), so this is asked again whenever the bar is shown and whenever the field takes the keyboard: after a
+     * rebind, the person comes back to the field to use it.
+     */
+    private void showSendChord() {
+        List<dev.vexelray.gui.core.input.Trigger> chords = keys.chords(sendAction);
+        ui.send().label(chords.isEmpty() ? "Send" : chords.get(0).text());
     }
 
     /** Show the action bar, or hide it: asked of the frame, which saves it, and shown when it says so. */

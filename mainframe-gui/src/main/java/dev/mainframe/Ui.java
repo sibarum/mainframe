@@ -7,11 +7,9 @@ import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.input.Menu;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.LayoutEnums.Direction;
-import dev.vexelray.gui.core.layout.LayoutEnums.Justify;
 import dev.vexelray.gui.core.layout.Length;
 import dev.vexelray.gui.core.style.Role;
 import dev.vexelray.gui.icons.Icon;
-import dev.vexelray.gui.icons.IconView;
 import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.IconButton;
 import dev.vexelray.gui.widget.Tabs;
@@ -93,15 +91,9 @@ final class Ui {
                 .overhang(false);
         text.node().width(Length.grow(1f)).height(Length.rem(4.5f));
         gui.landmark(Landmarks.ACTION_TEXT, text.node());
-        // Send is the Enter key's symbol, since Enter is what it presses: the framework's primary Button with its label
-        // left empty and the icon put before it, as MacroButton does, and no gap so the icon sits in the middle.
-        // IconButton is icon-only but never filled (docs/framework-notes.md, FN-32). The row stretches it to the
-        // field's height, so the two line up top and bottom.
-        send = new Button(gui, "").kind(Button.Kind.PRIMARY).name(Landmarks.ACTION_SEND);
-        IconView sendIcon = IconView.of(gui, Icon.KEY_ENTER).size(Length.rem(1.5f)).tint(Role.ON_ACTION);
-        sendIcon.node().hitInert(true);
-        send.node().gap(Length.ZERO).justify(Justify.CENTER);
-        send.node().insert(sendIcon.node(), 0);
+        // Send says the chord that sends from the field, as the key map has it now (the view keeps it so), and "Send"
+        // until then. The row stretches it to the field's height, so the two line up top and bottom.
+        send = new Button(gui, "Send").kind(Button.Kind.PRIMARY).name(Landmarks.ACTION_SEND);
         gui.landmark(Landmarks.ACTION_SEND, send.node());
         // The person's macros, above the field: the view keeps a button per macro and arranges them here, the + last,
         // which makes a new one. So the row is there with none, and the + is how the first is made. More than fit

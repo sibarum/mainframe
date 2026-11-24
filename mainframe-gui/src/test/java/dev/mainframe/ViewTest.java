@@ -512,6 +512,41 @@ class ViewTest {
         eventually("the line, run", () -> heard.contains(new Typed(5, "dir\r")));
     }
 
+    /** Send says the chord that sends, and says a new one once the field next has the keyboard. */
+    @Test
+    void sendSaysItsChordAsTheKeyMapHasIt() throws Exception {
+        tab(7);
+        said(Preferences.DEFAULT.withActionBar(true));
+        eventually("Ctrl+Enter on Send", () -> sendSays().equals("Ctrl+Enter"));
+        Keymap keys = shell.keymap();
+        Action send = keys.action("action.send").orElseThrow();
+        keys.bind(send, List.of(Shortcut.of(Key.S, Modifier.ALT)));
+        shell.gui().focus(wiring.ui().actionText().node());
+        eventually("Alt+S on Send", () -> sendSays().equals("Alt+S"));
+        keys.unbind(send);
+        shell.gui().focus(wiring.view().screen(7).node());
+        shell.gui().focus(wiring.ui().actionText().node());
+        eventually("Send, with no chord", () -> sendSays().equals("Send"));
+    }
+
+    /** The words on Send, as the tree reads them: its own and its children's. */
+    private String sendSays() {
+        var tree = shell.gui().semanticSnapshot();
+        StringBuilder out = new StringBuilder();
+        java.util.ArrayDeque<Long> next = new java.util.ArrayDeque<>(List.of(wiring.ui().send().node().id()));
+        while (!next.isEmpty()) {
+            var n = tree.node(next.pop());
+            if (n == null) {
+                continue;
+            }
+            if (n.text() != null) {
+                out.append(n.text());
+            }
+            next.addAll(n.children());
+        }
+        return out.toString();
+    }
+
     // ------------------------------------------------------------------ the action bar's macros
 
     private static dev.mainframe.core.Messages.Macro macro(long id, String label, String keys) {

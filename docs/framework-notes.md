@@ -439,13 +439,18 @@ So a macro whose file says `outline` is kept as it says and drawn plain (`MacroL
 What it could do: a list of extra shadelets on `Appearance` (or a recipe the wiring reads), composed into the shader
 the application draws with, and baked at build time as `FrameworkShader` is.
 
-## FN-32 · A Button cannot show an icon, and an IconButton cannot be primary 🔬
+## FN-32 · Nothing outside the key map hears a rebind, so a control that shows a chord can go stale 🔬
 
-The action bar's Send is the primary action, and the person asked for a symbol on it rather than the word. `Button`
-has a label and a badge and no icon; `IconButton` is icon-only but always a ghost, filled only under the pointer, with
-no `kind`. So Send is a primary `Button` with an empty label, an `IconView` inserted before it (tinted `ON_ACTION`, the
-colour `Button.paint` gives a primary's words), and the row's gap set to zero so the icon is centred, as `MacroButton`
-already does for a macro's icon. Its costs: the icon's colour does not follow the button's state (a disabled Send would
-keep a bright icon), and the button has no accessible name, since the label that would carry it is empty.
-What the framework could do: `Button.icon(IconSource)`, painted with the label's ink, with an icon-only form that keeps
-the label hidden as `IconButton` does; or a `kind` on `IconButton`.
+The action bar's Send says the chord that sends from its field (Ctrl+Enter until the person changes it), so the button
+and the key map never disagree. `Keymap.chords(action)` says the chords now, and `Trigger.text()` spells one as the
+key-bindings window does, but nothing says when they change: `KeymapEditor` re-renders on `overrides().onCommitLatest`,
+and `overrides()` is package-private. The person's own chords are also read only after the tree is built
+(`VexelApplication`, `keymap.persist`), so a view that reads them while building sees the defaults.
+
+So `View.showSendChord` asks again at the moments the label matters: when the view is built (the default), when the
+action bar is shown, and whenever its field takes the keyboard, which is where a rebound Send is next used. Its cost: a
+chord rebound while the bar is on screen and the field already has the keyboard shows the old chord until the field
+takes the keyboard again. `chords()` builds the effective map each time, so it cannot simply be asked every frame.
+What the framework could do: the key map's chords as state an application can hear (`Keymap.onChange`, or a message on
+the bus per rebind), or a `Button.shows(Action)` that keeps a label equal to an action's chord, as a menu item's
+`.command(id)` already shows its chord when the menu opens.
