@@ -733,6 +733,8 @@ final class View {
         Long macro = byMacro.get(m.button());
         if (macro != null) {
             macroClicked.send(new MacroClicked(macro));
+            // A click took the keyboard: left on the button, the next space would press it again.
+            gui.focus(ui.actionText().node());
             return;
         }
         if (m.button().equals(ui.newMacro().address())) {
@@ -787,6 +789,12 @@ final class View {
     String macroAddress(long id) {
         MacroButton b = macroButtons.get(id);
         return b == null ? null : b.button().address();
+    }
+
+    /** Macro {@code id}'s button, or null with none: for a test. */
+    Button macroButton(long id) {
+        MacroButton b = macroButtons.get(id);
+        return b == null ? null : b.button();
     }
 
     /** Whether the action bar is shown, as the frame last said: for a test. */

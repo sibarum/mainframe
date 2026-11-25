@@ -570,6 +570,33 @@ class ViewTest {
         assertEquals(status, wiring.view().macroAddress(4), "the same button, changed in place");
     }
 
+    /** A pressed macro gives the keyboard to the action bar's field, so the next space is typed, not a second press. */
+    @Test
+    void aPressedMacroLeavesTheKeyboardInTheField() throws Exception {
+        tab(2);
+        said(Preferences.DEFAULT.withActionBar(true));
+        shell.bus().publish(dev.mainframe.core.Messages.Macros.TOPIC, new dev.mainframe.core.Messages.Macros(
+                List.of(macro(6, "Status", "git status{Enter}"))));
+        eventually("its button", () -> wiring.view().macroAddress(6) != null);
+        for (int i = 0; i < 3; i++) {
+            VexelApplication.frame(shell);
+        }
+        long button = wiring.view().macroButton(6).node().id();
+        shell.gui().focus(wiring.view().macroButton(6).node());
+        eventually("the button has the keyboard", () -> focused(button));
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(wiring.view().macroAddress(6)));
+        eventually("the frame told", () -> heard.contains(new dev.mainframe.core.Messages.MacroClicked(6)));
+        long field = wiring.ui().actionText().node().id();
+        eventually("the field has the keyboard", () -> focused(field));
+    }
+
+    /** Whether node {@code id} has the keyboard, as the tree reads it. */
+    private boolean focused(long id) {
+        VexelApplication.frame(shell);
+        var n = shell.gui().semanticSnapshot().node(id);
+        return n != null && n.focused();
+    }
+
     @Test
     void aMacroPlaysItsKeysAsTheScreenSpellsThem() throws Exception {
         tab(3);
