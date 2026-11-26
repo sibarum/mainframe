@@ -249,7 +249,7 @@ final class View {
         // in a mailbox of the widgets' tick like every other the view has (FN-11).
         gui.mailbox(gui.clicks(), this::clicked, 64);
         // Where the keyboard is, for Ctrl+Shift+B: to the action bar's field from anywhere else, away from it there.
-        gui.mailbox(gui.focusEvents(), this::focused, 64);
+        gui.hear(ui.actionText().node(), dev.vexelray.gui.core.NodeEvent.FOCUS, this::focused);
     }
 
     /**
@@ -431,13 +431,11 @@ final class View {
         }
     }
 
-    /** The keyboard moved: whether it is now in the action bar's field. */
+    /** The keyboard came into the action bar's field, or left it. */
     private void focused(dev.vexelray.gui.core.input.FocusEvent e) {
-        if (e.nodeId() == ui.actionText().node().id()) {
-            inField = e.gained();
-            if (e.gained()) {
-                showSendChord();
-            }
+        inField = e.gained();
+        if (e.gained()) {
+            showSendChord();
         }
     }
 
