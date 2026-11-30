@@ -454,3 +454,21 @@ takes the keyboard again. `chords()` builds the effective map each time, so it c
 What the framework could do: the key map's chords as state an application can hear (`Keymap.onChange`, or a message on
 the bus per rebind), or a `Button.shows(Action)` that keeps a label equal to an action's chord, as a menu item's
 `.command(id)` already shows its chord when the menu opens.
+
+## FN-33 · The terminal's faces lack the symbols CLIs print, so Claude Code draws missing-glyph boxes 🔬
+
+Claude Code in a MainFrame tab shows the missing-glyph box where it prints its message bullet `⏺` (U+23FA), the result
+indent `⎿` (U+23BF), its thinking spinner `✻ ✳ ✢ ✽`, the prompt `❯` (U+276F), the mode line's `⏵⏵` and `⏸`, and
+`✓ ✔ ✗ ⚠ ↯`. The view lays the terminals out with `fonts.layout(fonts.face("mono"))`, whose chain is Noto Sans Mono
+then Noto Sans (`TextFaces.standard()`, `withFallback("sans", "mono")`); measured against the baked atlases, neither
+face maps any of those code points. Noto Sans Mono has all of Box Drawing, Block Elements and Geometric Shapes, but
+118 of 256 Miscellaneous Technical, 4 of 192 Dingbats, 3 of 256 Miscellaneous Symbols, 23 of 112 Arrows and none of
+Braille (the spinner most other CLIs use). Noto Sans adds none of them.
+
+Nothing was done here: the chain is the stack's, and the fix is a font. It is the gap vexelray-gui's
+`docs/reference/theming.md` §6 already names ("a face that covers them … dropped into `vexelray-text/fonts` as a third
+family and added to the standard fallback"), met now in the application where it shows most. What the framework could
+do: bake Noto Sans Symbols 2 (Dingbats, Misc Symbols, Misc Technical, Braille, the arrows) and Noto Sans Math
+(`∗`, the rest of U+2200–22FF) as families in `vexelray-text`, and put them after `mono` in `TextFaces.standard()`'s
+fallback. A symbol from a proportional face then needs centring in the terminal's cell, which `TerminalScreen` should
+do for any glyph not from the cell's own face.
