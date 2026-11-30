@@ -100,8 +100,8 @@ against a test home (M3's live checks) opens its workspaces in a window that rea
 
 **Edit environment…**, on a workspace tab's header menu (*Edit environment…* for the tab, *Edit workspace
 environment…* for the workspace), makes the script if it is not there (`MakeScript`, 0.1's) and opens it in VexelRay
-IDE (`OpenInIde`, found through the suite's install record, as Vexplore finds its programs; else `text-editor` on the
-`PATH`; else a dialog says where the script is). The Workspaces page's own *Edit environment…* comes with slice 3.
+IDE (`OpenInIde`, found through the suite's install record, as Vexplore finds its programs; else `vexelray-ide` on the
+`PATH`, each under its old name `text-editor` too, for an install not yet updated since the rename; else a dialog says where the script is). The Workspaces page's own *Edit environment…* comes with slice 3.
 
 **`--insert-path=<file>`** types a file's name, quoted for the shell (`CheckInsert`, `InsertPath`), on the first
 tab's input line once its first prompt is drawn, and only if nothing was typed first (`Touched`). How "the first
