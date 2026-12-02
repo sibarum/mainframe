@@ -43,7 +43,15 @@ Copyright 2014-2024 The Khronos Group Inc.
 The program's shader compiler is generated from this grammar, and the generated code is built in.
 
 ===============================================================================
-6. Apache Xerces and the W3C DOM, in the Java class library (java.xml)
+6. Noto Sans Bold, Italic and Bold Italic fonts 2.015
+https://github.com/notofonts/latin-greek-cyrillic
+Licence: SIL Open Font License 1.1
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+
+Built into the program as signed-distance-field atlases, like Noto Sans above.
+
+===============================================================================
+7. Apache Xerces and the W3C DOM, in the Java class library (java.xml)
 https://openjdk.org/
 
 MainFrame reads XML with the Java class library's XML parser, which is based on Apache Xerces. Oracle's notices for it follow.
