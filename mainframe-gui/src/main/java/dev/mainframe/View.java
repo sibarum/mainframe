@@ -137,7 +137,7 @@ final class View {
     private final Sender<OpenAsked> openAsked;
     private final Sender<EditWorkspaces> editWorkspaces;
     private final Sender<EditEnv> editEnv;
-    private final dev.vexelray.framework.core.Timer timer;
+    private final dev.vexelray.runtime.core.Timer timer;
     private final Sender<Touched> touched;
     /** The tabs something was typed into, so each is said {@link Touched} once. */
     private final java.util.Set<Long> touchedTabs = new java.util.HashSet<>();
@@ -164,7 +164,7 @@ final class View {
     /** How many outputs each such tab has had, so a quiet beat from before the last one counts for nothing. */
     private final Map<Long, Long> outputs = new HashMap<>();
     /** The quiet beat each such tab is waiting on. */
-    private final Map<Long, dev.vexelray.framework.core.Timer.Scheduled> waits = new HashMap<>();
+    private final Map<Long, dev.vexelray.runtime.core.Timer.Scheduled> waits = new HashMap<>();
     private final Map<String, Long> byAddress = new HashMap<>();
     /** What each header says, as last set: a node's words cannot be read back, and the rename field starts from them. */
     private final Map<Long, String> headers = new HashMap<>();
@@ -208,7 +208,7 @@ final class View {
             Sender<WindowCommand> windows, Sender<OpenAsked> openAsked, Sender<Touched> touched,
             OpenPage open, Sender<OpenPage.Key> openKeys, WorkspacesPage workspaces,
             Sender<WorkspacesPage.Key> workspacesKeys, Sender<EditWorkspaces> editWorkspaces, Sender<EditEnv> editEnv,
-            dev.vexelray.framework.core.Timer timer, Sender<Intent> intents, Sender<MacroClicked> macroClicked,
+            dev.vexelray.runtime.core.Timer timer, Sender<Intent> intents, Sender<MacroClicked> macroClicked,
             Sender<NewMacro> newMacro, Sender<EditMacro> editMacro, Sender<MoveMacro> moveMacro,
             Sender<DeleteMacro> deleteMacro, Sender<EditMacroScript> editScript) {
         this.editScript = editScript;
@@ -613,7 +613,7 @@ final class View {
         }
         if (inserts.containsKey(m.id())) {
             long seq = outputs.merge(m.id(), 1L, Long::sum);
-            java.util.Optional.ofNullable(waits.remove(m.id())).ifPresent(dev.vexelray.framework.core.Timer.Scheduled::cancel);
+            java.util.Optional.ofNullable(waits.remove(m.id())).ifPresent(dev.vexelray.runtime.core.Timer.Scheduled::cancel);
             waits.put(m.id(), timer.after(PROMPT_QUIET, Quiet.TOPIC, new Quiet(m.id(), seq)));
         }
         shown.send(new Shown(m.id()));

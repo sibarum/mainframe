@@ -482,7 +482,7 @@ class ViewTest {
         said(Preferences.DEFAULT.withActionBar(true));
         eventually("the field laid out", () -> field.get() != null && field.get().present());
         float bottom = field.get().content().y() + field.get().content().h();
-        assertTrue(field.get().content().y() > shell.info().height() / 2f && bottom <= shell.info().height(),
+        assertTrue(field.get().content().y() > shell.appInfo().height() / 2f && bottom <= shell.appInfo().height(),
                 "at the window's foot, inside it: " + field.get().content());
         said(Preferences.DEFAULT);
         eventually("hidden", () -> !wiring.view().actionBarShown());
