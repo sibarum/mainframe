@@ -3,7 +3,7 @@ package dev.mainframe;
 import dev.mainframe.core.MacroScript;
 import dev.mainframe.core.Messages.EditMacroScript;
 import dev.mainframe.core.Messages.MacroScriptOpened;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.home.Settings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

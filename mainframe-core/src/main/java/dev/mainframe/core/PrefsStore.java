@@ -1,7 +1,7 @@
 package dev.mainframe.core;
 
 import dev.mainframe.core.Messages.Preferences;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.home.Settings;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;

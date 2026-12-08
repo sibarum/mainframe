@@ -1,7 +1,7 @@
 package dev.mainframe;
 
-import dev.vexelray.framework.api.Configuration;
-import dev.vexelray.framework.api.Provides;
+import dev.vexelray.runtime.api.Configuration;
+import dev.vexelray.runtime.api.Provides;
 import dev.vexelray.framework.shell.Appearance;
 import dev.vexelray.gui.core.Gui;
 import dev.vexelray.gui.core.layout.Length;

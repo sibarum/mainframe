@@ -1,8 +1,8 @@
 package dev.mainframe.core;
 
 import dev.mainframe.core.Messages.Prune;
-import dev.vexelray.framework.api.Job;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.api.Job;
+import dev.vexelray.runtime.home.Settings;
 
 /**
  * Deleted workspaces older than any undo can want, cleared once a run, on the offload lane. Run for its effect: what

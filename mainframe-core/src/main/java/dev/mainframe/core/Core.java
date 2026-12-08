@@ -1,6 +1,6 @@
 package dev.mainframe.core;
 
-import dev.vexelray.framework.api.Configuration;
+import dev.vexelray.runtime.api.Configuration;
 
 /**
  * What this module is made of: the {@link Frame}, the job that reads what the launch asked for, and the {@link Shell}

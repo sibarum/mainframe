@@ -4,7 +4,7 @@ import dev.mainframe.core.Messages.EditWorkspaces;
 import dev.mainframe.core.Messages.OpenFolder;
 import dev.mainframe.core.Messages.OpenWorkspace;
 import dev.mainframe.core.Messages.Tiles;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.PickFile;
 import dev.vexelray.framework.core.Picked;
 import dev.vexelray.framework.core.WindowCommand;
@@ -27,7 +27,7 @@ import java.nio.file.Path;
  * <p>It decides nothing: which window a workspace opens in is the person's key (Enter, Ctrl+Enter, the row's menu),
  * and what opening does is the frame's. A third {@code @View}, keeping to its own widgets by their address.
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 final class OpenView {
 
     /** The folder picker's question for <i>Open folder…</i>: the framework answers with the same id. */

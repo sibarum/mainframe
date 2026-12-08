@@ -8,7 +8,7 @@ import dev.mainframe.core.Messages.Stash;
 import dev.mainframe.core.Messages.Stashed;
 import dev.mainframe.core.Messages.Turn;
 import dev.mainframe.core.Messages.Write;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.home.Settings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

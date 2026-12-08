@@ -2,7 +2,7 @@ package dev.mainframe.core;
 
 import dev.mainframe.core.Messages.LaunchWorkspace;
 import dev.mainframe.core.Messages.Launched;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 import sibarum.probe.Log;
 
 import java.io.IOException;

@@ -17,7 +17,7 @@ import dev.mainframe.core.Messages.Select;
 import dev.mainframe.core.Messages.Showing;
 import dev.mainframe.core.Messages.Undo;
 import dev.mainframe.core.Workspace;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.PickFile;
 import dev.vexelray.framework.core.Picked;
 import dev.vexelray.gui.core.edit.History;
@@ -47,7 +47,7 @@ import java.util.Optional;
  * <p>It decides nothing: which rows a gesture makes, whether a name is taken, and what an undo does are the
  * component's. A fourth {@code @View}, keeping to its own widgets by their address.
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 final class WorkspacesView {
 
     /** The folder picker's questions: a folder for a new card, and another folder for a card. */

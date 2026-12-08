@@ -37,7 +37,7 @@ import dev.mainframe.core.MacroKeys;
 import dev.vexelray.gui.icons.IconView;
 import dev.vexelray.gui.widget.Tooltip;
 import dev.sibarum.suite.tty.TerminalScreen;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.WindowCommand;
 import dev.vexelray.gui.core.Gui;
 import dev.vexelray.gui.core.Node;
@@ -96,7 +96,7 @@ import java.util.Map;
  * reading a line of its body (ROADMAP fork 5). One mailbox is not declared: double-clicks on a header, which reach a
  * view only as the tree's click topic (FN-11).
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 final class View {
 
     /** The most characters typed in one frame the view takes: see {@link #sent}. */

@@ -9,8 +9,8 @@ import dev.mainframe.core.Messages.Shown;
 import dev.mainframe.core.Messages.Typed;
 import dev.sibarum.suite.tty.Pty;
 import dev.sibarum.suite.tty.Utf8Chunks;
-import dev.vexelray.framework.api.Destination;
-import dev.vexelray.framework.api.Source;
+import dev.vexelray.runtime.api.Destination;
+import dev.vexelray.runtime.api.Source;
 import sibarum.atchung.Sender;
 import sibarum.probe.Log;
 

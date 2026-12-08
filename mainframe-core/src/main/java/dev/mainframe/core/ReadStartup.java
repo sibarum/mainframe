@@ -5,9 +5,9 @@ import dev.mainframe.core.Messages.StartupWanted;
 import dev.mainframe.core.Messages.ShellChoice;
 import dev.mainframe.core.Messages.Preferences;
 import dev.mainframe.core.Messages.TabSpec;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.home.Settings;
 import dev.sibarum.suite.tty.PtyPlatform;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 
 import java.nio.file.Path;
 import java.util.ArrayList;

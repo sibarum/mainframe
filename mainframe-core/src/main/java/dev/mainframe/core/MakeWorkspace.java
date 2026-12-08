@@ -2,8 +2,8 @@ package dev.mainframe.core;
 
 import dev.mainframe.core.Messages.Make;
 import dev.mainframe.core.Messages.Made;
-import dev.vexelray.framework.api.Job;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.api.Job;
+import dev.vexelray.runtime.home.Settings;
 import sibarum.probe.Log;
 
 import java.io.IOException;

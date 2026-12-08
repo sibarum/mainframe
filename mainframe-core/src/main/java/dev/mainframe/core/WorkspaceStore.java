@@ -53,7 +53,7 @@ public record WorkspaceStore(Path dir) {
      * {@code Settings}, whose file is in the application's home, so this is how a job finds the folder with nothing
      * provided for it (docs/workspaces.md).
      */
-    public static WorkspaceStore of(dev.vexelray.gui.core.app.Settings settings) {
+    public static WorkspaceStore of(dev.vexelray.runtime.home.Settings settings) {
         return new WorkspaceStore(settings.path().toAbsolutePath().getParent().resolve("workspaces"));
     }
 

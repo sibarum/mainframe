@@ -12,7 +12,7 @@ import dev.mainframe.core.Messages.ShellChoice;
 import dev.mainframe.core.MacroScript;
 import dev.vexelray.framework.core.PickFile;
 import dev.vexelray.framework.core.Picked;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.WindowCommand;
 import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.Segment;
@@ -27,7 +27,7 @@ import java.util.function.UnaryOperator;
  * changed, which the frame puts on the bar and saves. A third {@code @View}, beside the main window's and Settings':
  * each hears every widget message and keeps to its own widgets by their address.
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 final class MacroView {
 
     /** The file picker's question for a macro's script: the framework answers with the same id. */

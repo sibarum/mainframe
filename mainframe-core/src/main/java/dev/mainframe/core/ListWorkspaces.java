@@ -2,8 +2,8 @@ package dev.mainframe.core;
 
 import dev.mainframe.core.Messages.Listed;
 import dev.mainframe.core.Messages.WorkspacesWanted;
-import dev.vexelray.framework.api.Job;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.api.Job;
+import dev.vexelray.runtime.home.Settings;
 
 import java.util.ArrayList;
 import java.util.List;

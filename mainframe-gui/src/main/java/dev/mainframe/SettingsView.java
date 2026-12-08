@@ -4,7 +4,7 @@ import dev.mainframe.core.Messages.ChangePrefs;
 import dev.mainframe.core.Messages.Prefs;
 import dev.mainframe.core.Messages.PrefsSaved;
 import dev.mainframe.core.TabMotion;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.PickFile;
 import dev.vexelray.framework.core.Picked;
 import dev.vexelray.gui.widget.Button;
@@ -25,7 +25,7 @@ import java.util.Optional;
  * <p>It decides nothing: a change is the setting as shown with the one thing touched changed, and the frame's
  * {@link Prefs} is what the page then shows, so a chord in the main window and a click here meet in one place.
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 final class SettingsView {
 
     /** The folder picker's question: the framework answers with the same id. */

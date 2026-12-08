@@ -3,8 +3,8 @@ package dev.mainframe;
 import dev.mainframe.core.MacroScript;
 import dev.mainframe.core.Messages.EditMacroScript;
 import dev.mainframe.core.Messages.MacroScriptOpened;
-import dev.vexelray.framework.api.Job;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.api.Job;
+import dev.vexelray.runtime.home.Settings;
 import sibarum.probe.Log;
 
 import java.io.IOException;

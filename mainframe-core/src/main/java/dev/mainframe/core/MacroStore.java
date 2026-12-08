@@ -1,7 +1,7 @@
 package dev.mainframe.core;
 
 import dev.mainframe.core.Messages.Macro;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.home.Settings;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

@@ -2,8 +2,8 @@ package dev.mainframe.core;
 
 import dev.mainframe.core.Messages.Gather;
 import dev.mainframe.core.Messages.Gathered;
-import dev.vexelray.framework.api.Job;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.api.Job;
+import dev.vexelray.runtime.home.Settings;
 
 /**
  * Every workspace, keyed, for the Workspaces window: {@link ListWorkspaces}' list on a topic of its own, since what

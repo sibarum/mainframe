@@ -4,8 +4,8 @@ import dev.mainframe.core.EnvScripts;
 import dev.mainframe.core.Messages.EditScript;
 import dev.mainframe.core.Messages.ScriptOpened;
 import dev.mainframe.core.WorkspaceStore;
-import dev.vexelray.framework.api.Job;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.api.Job;
+import dev.vexelray.runtime.home.Settings;
 import sibarum.probe.Log;
 
 import java.io.IOException;

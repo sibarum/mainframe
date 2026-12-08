@@ -3,7 +3,7 @@ package dev.mainframe.core;
 import dev.mainframe.core.Messages.Preferences;
 import dev.mainframe.core.Messages.PrefsSaved;
 import dev.mainframe.core.Messages.SavePrefs;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.home.Settings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
