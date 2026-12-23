@@ -472,3 +472,20 @@ do: bake Noto Sans Symbols 2 (Dingbats, Misc Symbols, Misc Technical, Braille, t
 (`∗`, the rest of U+2200–22FF) as families in `vexelray-text`, and put them after `mono` in `TextFaces.standard()`'s
 fallback. A symbol from a proportional face then needs centring in the terminal's cell, which `TerminalScreen` should
 do for any glyph not from the cell's own face.
+
+## FN-34 · The BOM can pin an older library than the stack is built against, and nothing says so 🔬
+
+Met on 2026-12-23, building with the latest of everything. `vexelray` builds against supirvast 0.2.5-SNAPSHOT
+(`40175f0`), but `vexelray-bom` still said 0.2.4-SNAPSHOT, and `vexelray-gui`, `dxgi-bridge` and `vex-suite-common` pinned
+0.2.4 too. The BOM manages the transitive edges, so an application gets 0.2.4 under a `vexelray-shader` compiled
+against 0.2.5, with no warning from Maven. No failure was seen: the mismatch was found by reading the pins.
+
+Every build here was given `-Dsupirvast.version=0.2.5-SNAPSHOT`, which Maven applies to an imported BOM as well, and
+nothing in this project's pom changed. The pins in those four repositories were then moved to 0.2.5-SNAPSHOT the same
+day, so a plain build gets it too. What is still missing is anything that would have said so.
+
+The same run found most of `~/.m2` behind the sibling checkouts, which Maven cannot see either: a snapshot's version is
+the same on every commit. The stamps `vexelray-build` puts in each jar already hold what is needed, so a goal of that
+plugin could compare each part's commit with its checkout's `HEAD`, and its version with the BOM's, and say what is
+behind. `vexelray-fields`, `vexelray-codec-record`, `ffmpeg-wrapper`, `vex-suite-common` and elektroq carry no stamp
+in their jars, so it would need them stamped first.
