@@ -101,14 +101,6 @@
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
-            <!-- The mark, on the class path for the window: the same file src/main/rc/mainframe.rc links into the
-                 executable, so the two are one file and cannot drift. @VexelApp(icon) names it. -->
-            <resource>
-                <directory>src/main/rc</directory>
-                <includes>
-                    <include>mainframe.ico</include>
-                </includes>
-            </resource>
         </resources>
         <pluginManagement>
             <plugins>
@@ -163,6 +155,9 @@
                                     <fail unless="rc.exe.found" message="rc.exe, the Windows SDK's resource compiler (for the icon), is not on PATH, and neither is the MSVC link.exe that native-image needs: they are only there in a Visual Studio developer prompt. Run the native build through native-build.cmd, which loads that environment and then runs mvn with its arguments, e.g. native-build.cmd -Pnative package -DskipTests (./native-build.cmd from Git Bash)."/>
                                     <exec executable="rc.exe" searchpath="true" failonerror="true">
                                         <arg value="/nologo"/>
+                                        <!-- the icon the marks goal made from its drawing -->
+                                        <arg value="/i"/>
+                                        <arg file="${project.build.directory}/generated-rc"/>
                                         <arg value="/fo"/>
                                         <arg file="${project.build.directory}/mainframe.res"/>
                                         <arg file="${project.basedir}/src/main/rc/mainframe.rc"/>
@@ -221,26 +216,22 @@
             </plugins>
         </pluginManagement>
         <plugins>
-            <!-- The mark as an art pair, for the About window to condense it out of its distance field as it opens:
-                 /mainframe.pair beside /mainframe.ico, which is where the framework looks for it, from the drawing the .ico
-                 was made from. Without it the window shows the .ico, still. -->
+            <!-- Every icon, made from the drawings in src/main/rc, which are found by their names: mainframe.svg, and
+                 mainframe-window.svg, mainframe-background.svg and file-<type>.svg where there are any (README, "The icon").
+                 They go on the class path, where the framework finds them, and in target/generated-rc, for rc.exe and
+                 installer.json. No .ico is committed, and one left in src/main/rc fails the build. -->
             <plugin>
                 <groupId>dev.vexelray.gui</groupId>
                 <artifactId>vexelray-gui-icons-maven-plugin</artifactId>
                 <version>${vexelray-gui.version}</version>
                 <executions>
                     <execution>
-                        <id>about-art</id>
+                        <id>marks</id>
                         <goals>
-                            <goal>pair</goal>
+                            <goal>marks</goal>
                         </goals>
                         <configuration>
-                            <pairs>
-                                <pair>
-                                    <art>src/main/rc/mainframe.svg</art>
-                                    <name>mainframe</name>
-                                </pair>
-                            </pairs>
+                            <icon>mainframe</icon>
                         </configuration>
                     </execution>
                 </executions>
@@ -285,6 +276,19 @@
                         <artifactId>native-maven-plugin</artifactId>
                         <extensions>true</extensions>
                     </plugin>
+                    <!-- Opens the executable and fails if its icon, the one Explorer shows, is not the one drawn in
+                         src/main/rc. After native-maven-plugin, which makes the executable in the same phase. -->
+                    <plugin>
+                        <groupId>dev.vexelray.gui</groupId>
+                        <artifactId>vexelray-gui-icons-maven-plugin</artifactId>
+                        <version>${vexelray-gui.version}</version>
+                        <executions>
+                            <execution>
+                                <id>check-exe</id>
+                                <goals><goal>check-exe</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
                 </plugins>
             </build>
         </profile>
@@ -308,6 +312,19 @@
                         <groupId>org.graalvm.buildtools</groupId>
                         <artifactId>native-maven-plugin</artifactId>
                         <extensions>true</extensions>
+                    </plugin>
+                    <!-- Opens the executable and fails if its icon, the one Explorer shows, is not the one drawn in
+                         src/main/rc. After native-maven-plugin, which makes the executable in the same phase. -->
+                    <plugin>
+                        <groupId>dev.vexelray.gui</groupId>
+                        <artifactId>vexelray-gui-icons-maven-plugin</artifactId>
+                        <version>${vexelray-gui.version}</version>
+                        <executions>
+                            <execution>
+                                <id>check-exe</id>
+                                <goals><goal>check-exe</goal></goals>
+                            </execution>
+                        </executions>
                     </plugin>
                 </plugins>
             </build>

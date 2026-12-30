@@ -16,7 +16,7 @@
       {
         "name": "mainframe",
         "source": "mainframe-gui/target/mainframe.exe",
-        "icon": "mainframe-gui/src/main/rc/mainframe.ico",
+        "icon": "mainframe-gui/target/generated-rc/mainframe.ico",
         "addToPath": true,
         "shortcuts": { "desktop": true, "startMenu": true, "label": "MainFrame" }
       },
@@ -35,7 +35,7 @@
         "name": "mainframe",
         "appId": "dev.mainframe.mainframe",
         "source": "mainframe-gui/target-linux/mainframe",
-        "icon": "mainframe-gui/src/main/rc/mainframe.ico",
+        "icon": "mainframe-gui/target-linux/generated-rc/mainframe.ico",
         "addToPath": true,
         "shortcuts": { "desktop": true, "startMenu": true, "label": "MainFrame" }
       },

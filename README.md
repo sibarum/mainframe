@@ -233,22 +233,24 @@ naming a library belongs in that library's jar; write it up in `docs/framework-n
 
 ## The icon
 
-`mainframe-gui/src/main/rc/mainframe.ico` is the application's mark, and it is one file read three ways: the window and its
-taskbar button wear it (`@VexelApp(icon = MainFrame.ICON)`; the pom puts it on the class path), and so does the
-title bar the framework draws; the `.exe` links it (`src/main/rc/mainframe.rc`), and so Explorer, a shortcut and a
-pinned button show it too. It starts as the framework's "new app" mark, whose source is `mainframe.svg` beside it.
+`mainframe-gui/src/main/rc/mainframe.svg` is the application's icon. To change it, change that drawing and build. It is the suite icon canvas's MainFrame.
 
-A second window — a viewer, a settings window — wears the window mark, on the taskbar and in its title bar, with
-nothing to write: declare it in a recipe with `windows.named(...)`, and the framework builds its tree and claims it
-wearing `shell.windowMark()`. That mark is this same one unless
-a `mainframe-window.ico` sits beside it, which is then found by name and registered for the native image with
-the mark. The VexelRay suite's applications ship one: a band of the application's colour over its glyph, so a
-second window reads as its own and is still told apart from the main one.
+The build makes every icon from the drawings in that folder, which it finds by their names (the icon plugin's `marks`
+goal, in the `-gui` pom). No `.ico` is committed, and there is no list to keep:
 
-To make it yours, draw a 64x64 SVG and render it at every size Windows asks for, 16 to 256 px, into that `.ico` —
-`vex-suite-common`'s `tools/Ico.java` does exactly this, from each size's own rasterisation rather than shrinking the
-largest. Replace the file, and the window and the executable change together. An `.ico` or `.png` that is missing is
-a compile error; one that does not decode costs the window its mark, logged, and nothing else.
+| Drawing | Is worn by |
+| --- | --- |
+| `mainframe.svg` | the window and its taskbar button, the title bar, the About window, and the `.exe`, so Explorer, a shortcut, a pinned button and the installer |
+| `mainframe-window.svg` | every other window: a viewer, a settings window. Without it they wear `mainframe.svg` |
+| `mainframe-background.svg` | the application while no window of it is on screen. Without it, `mainframe.svg` |
+| `file-<type>.svg` | files of a type it opens, once `installer.json` names `mainframe-gui/target/generated-rc/file-<type>.ico` |
+
+Draw each as a square SVG. One that has to be simpler when small has a second drawing with the size after its name:
+`mainframe-background-16.svg` is drawn at 16 px and under.
+
+A native build ends by opening the executable and comparing its icon with the drawing's, and fails if they differ. So if
+Explorer still shows the old icon after a build that passed, that is Explorer's own cache: copy the `.exe` to a new name
+and the copy shows what is in it.
 
 Run from `mvn exec:exec`, the process is `java.exe`, so the window and its taskbar button wear the mark but Windows
 groups the button with other Java programs, and pinning it pins Java. The native executable has neither problem.
